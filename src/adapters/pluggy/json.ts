@@ -84,6 +84,8 @@ export function dayOfInstant(value: string, field: string): string {
 /** Dia sem hora, que a Pluggy manda como meia-noite em UTC. Converter o fuso o levaria para a véspera. */
 export function calendarDay(value: string, field: string): string {
   const day = value.slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(day))) throw invalid(field);
+  // `Date` leva 2026-02-31 para março e aceita o ano 0000. O PostgreSQL recusa os dois, e a leitura toda pararia.
+  const exists = new Date(`${day}T00:00:00Z`).toJSON()?.slice(0, 10) === day && !day.startsWith("0000");
+  if (!exists) throw invalid(field);
   return day;
 }
