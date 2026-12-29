@@ -164,6 +164,13 @@ test("vencimento e fechamento não mudam de dia", () => {
   assert.equal(toBill(new JsonObject(fields)).closingDay, null);
 });
 
+test("dia que não existe é resposta inválida, e não erro ao gravar", () => {
+  for (const day of ["2026-02-31", "0000-01-01", "2026-13-01"]) {
+    const fields = { id: "b1", dueDate: day, totalAmount: 1, totalAmountCurrencyCode: "BRL" };
+    assert.throws(() => toBill(new JsonObject(fields)), BankSourceError, day);
+  }
+});
+
 test("campo fora do formato é erro que cita o nome, e não o valor", () => {
   assert.throws(
     () => transaction({ amount: "valor-secreto" }),
