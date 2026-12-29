@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master, develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Lint, tipos e testes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+        env:
+          # Banco descartável, só desta execução.
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: bank_api_test
+        ports: ["127.0.0.1:5432:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      # `ci` instala só o que está no package-lock.json e falha se ele não bater com o package.json.
+      - name: Instalar
+        run: npm ci
+
+      - name: Conferir
+        env:
+          TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/bank_api_test
+        run: npm run check
+
+      - name: Conferir os scripts
+        run: git ls-files -z '*.sh' | xargs -0 shellcheck --severity=warning
