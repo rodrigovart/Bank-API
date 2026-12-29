@@ -71,6 +71,10 @@ for (const query of [
   "?from=2026-01-01&to=2026-01-31&accountId=1",
   "?from=2026-01-01&to=2026-01-31&after=x",
   `?from=2026-01-01&to=2026-01-31&after=2026-02-31_${ID}`,
+  // O PostgreSQL não tem o ano 0, e a consulta falharia.
+  "?from=0000-01-01&to=2026-01-31",
+  "?from=2026-01-01&to=0000-12-31",
+  `?from=2026-01-01&to=2026-01-31&after=0000-01-01_${ID}`,
 ]) {
   test(`recusa /v1/transactions${query}`, async () => {
     const response = await testApp().inject({ url: `/v1/transactions${query}`, headers: { authorization } });
