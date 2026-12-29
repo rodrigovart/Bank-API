@@ -8,7 +8,7 @@ API do [Bank](https://github.com/rodrigovart/Bank), um app de controle de finan�
 Bank (iPhone) → Bank-BFF → Bank-API → banco de dados e Pluggy
 ```
 
-Hoje só existe a base: configuração, `GET /health`, testes e CI.
+Hoje existem a base (configuração, `GET /health`, testes e CI) e a leitura dos bancos pela Pluggy, que ainda não é guardada nem exposta em rota.
 
 A arquitetura é a hexagonal (portas e adaptadores). As camadas, o caminho dos dados e o porquê das escolhas estão em [docs/arquitetura.md](docs/arquitetura.md).
 
@@ -28,6 +28,7 @@ curl http://127.0.0.1:3001/health
 | `npm run dev` | Sobe o servidor e reinicia quando um arquivo muda |
 | `npm start` | Sobe o servidor |
 | `npm test` | Roda os testes |
+| `npm run pluggy:check` | Confere a ligação com a Pluggy. Só lê, e mostra situação e quantidades, sem valores |
 | `npm run check` | Lint, tipos e testes, como no CI |
 | `npm run format` | Formata o código |
 
@@ -44,4 +45,5 @@ Cada PR passa pelo CI e por uma revisão automática. O agente fica no [Bank-Age
 - [ ] Banco de dados e hospedagem
 - [ ] Autenticação do Bank-BFF
 - [ ] Contas, cartões e transações
-- [ ] Integração com a Pluggy, primeiro com o sandbox
+- [x] Leitura dos bancos pela Pluggy
+- [ ] Sincronização diária, guardando o que foi lido

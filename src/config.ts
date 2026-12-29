@@ -25,3 +25,32 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
 
   return { host, port, logLevel };
 }
+
+export type PluggyConfig = {
+  credentials: { clientId: string; clientSecret: string };
+  /** `itemId` de cada banco, pelo nome curto. A Pluggy chama todas as conexões pessoais de "MeuPluggy". */
+  itemIds: ReadonlyMap<string, string>;
+};
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/** Lê o acesso à Pluggy. Os erros dizem o que corrigir sem repetir o que estava escrito. */
+export function loadPluggyConfig(env: NodeJS.ProcessEnv): PluggyConfig {
+  const clientId = env.PLUGGY_CLIENT_ID;
+  const clientSecret = env.PLUGGY_CLIENT_SECRET;
+  if (!clientId || !clientSecret) {
+    throw new Error("Preencha PLUGGY_CLIENT_ID e PLUGGY_CLIENT_SECRET.");
+  }
+
+  const itemIds = new Map<string, string>();
+  for (const [index, entry] of (env.PLUGGY_ITEM_IDS ?? "").split(",").entries()) {
+    const [bank = "", itemId = "", ...rest] = entry.split(":").map((part) => part.trim());
+    if (!/^[a-z0-9-]+$/.test(bank) || !UUID.test(itemId) || rest.length > 0) {
+      throw new Error(`PLUGGY_ITEM_IDS: o item ${index + 1} precisa ter o formato banco:itemId.`);
+    }
+    if (itemIds.has(bank)) throw new Error(`PLUGGY_ITEM_IDS: o item ${index + 1} repete um banco.`);
+    itemIds.set(bank, itemId);
+  }
+
+  return { credentials: { clientId, clientSecret }, itemIds };
+}

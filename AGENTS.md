@@ -28,7 +28,7 @@ rotas → regras de negócio → portas ← banco de dados e Pluggy
 - **Regra de negócio** é TypeScript puro. Não importa Fastify, banco nem cliente de fornecedor.
 - **Porta** é o contrato que a regra pede, pequeno, do tamanho de quem usa.
 - **Adaptador** de banco ou de integração fica atrás da porta. Tipo, nome de campo e erro da Pluggy não passam do módulo dela.
-- **`server.ts`** é o único lugar que lê o ambiente e escolhe implementações.
+- **`server.ts`** e os arquivos de `commands/` são os únicos que leem o ambiente e escolhem implementações.
 - Sessão do app e formato de tela são papel do Bank-BFF.
 
 Cada camada nasce com o primeiro código que precisa dela. Não peça camada, contrato ou padrão para algo que tem uma única implementação e nenhum teste que precise trocá-la.
