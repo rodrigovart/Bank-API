@@ -47,7 +47,10 @@ export function toAccount(account: JsonObject): Account {
   return { id, kind, name, currency, limitCents, usedLimitCents };
 }
 
-export function toTransaction(transaction: JsonObject, account: Account): Transaction {
+export function toTransaction(
+  transaction: JsonObject,
+  account: Pick<Account, "id" | "currency">,
+): Transaction {
   const card = transaction.optionalObject("creditCardMetadata");
   return {
     id: transaction.text("id"),

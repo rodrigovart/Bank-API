@@ -27,7 +27,7 @@ function fakeSource(...connections: Connection[]) {
       reads.push("contas");
       return [checking, card];
     },
-    transactions: async (id) => {
+    transactions: async ({ id }) => {
       reads.push(`lançamentos ${id}`);
       return [];
     },

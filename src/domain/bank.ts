@@ -72,7 +72,8 @@ export type Bill = {
 export interface BankSource {
   connection(bank: string): Promise<Connection>;
   accounts(bank: string): Promise<Account[]>;
-  transactions(accountId: string): Promise<Transaction[]>;
+  /** Recebe a conta, e não só o `id`: a moeda dela decide como ler uma compra no exterior. */
+  transactions(account: Pick<Account, "id" | "currency">): Promise<Transaction[]>;
   bills(cardId: string): Promise<Bill[]>;
 }
 

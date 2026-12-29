@@ -52,3 +52,8 @@ test("lê um banco inteiro sem deixar escapar o itemId", async () => {
 test("banco fora da configuração não chama a Pluggy", async () => {
   await assert.rejects(source().connection("outro"), { reason: "not_found" });
 });
+
+test("lê os lançamentos de uma conta já guardada, sem buscar as contas antes", async () => {
+  const transactions = await source().transactions({ id: "k1", currency: "BRL" });
+  assert.equal(transactions[0]?.accountId, "k1");
+});

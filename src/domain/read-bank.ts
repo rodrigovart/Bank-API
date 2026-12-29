@@ -22,7 +22,7 @@ export async function readBank(source: BankSource, bank: string): Promise<BankRe
 
   const accounts: AccountReading[] = [];
   for (const account of await source.accounts(bank)) {
-    const transactions = await source.transactions(account.id);
+    const transactions = await source.transactions(account);
     const bills = account.kind === "credit_card" ? await source.bills(account.id) : [];
     accounts.push({ account, transactions, bills });
   }

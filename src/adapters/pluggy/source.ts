@@ -1,12 +1,9 @@
-import { type Account, type BankSource, BankSourceError } from "../../domain/bank.ts";
+import { type BankSource, BankSourceError } from "../../domain/bank.ts";
 import type { PluggyClient } from "./client.ts";
 import { toAccount, toBill, toConnection, toTransaction } from "./translate.ts";
 
 /** Lê os bancos pela Pluggy. O `itemId`, que identifica a conexão lá, não sai deste arquivo. */
 export function pluggySource(client: PluggyClient, itemIds: ReadonlyMap<string, string>): BankSource {
-  // O lançamento só se converte sabendo a moeda da conta. O tamanho é o número de contas do usuário.
-  const known = new Map<string, Account>();
-
   const itemIdOf = (bank: string) => {
     const itemId = itemIds.get(bank);
     if (itemId === undefined) throw new BankSourceError("not_found", "Banco fora da configuração.");
@@ -19,15 +16,11 @@ export function pluggySource(client: PluggyClient, itemIds: ReadonlyMap<string, 
     },
 
     async accounts(bank) {
-      const accounts = (await client.pages("/accounts", { itemId: itemIdOf(bank) })).map(toAccount);
-      for (const account of accounts) known.set(account.id, account);
-      return accounts;
+      return (await client.pages("/accounts", { itemId: itemIdOf(bank) })).map(toAccount);
     },
 
-    async transactions(accountId) {
-      const account = known.get(accountId);
-      if (!account) throw new BankSourceError("not_found", "Leia as contas do banco antes dos lançamentos.");
-      const transactions = await client.cursor("/v2/transactions", { accountId });
+    async transactions(account) {
+      const transactions = await client.cursor("/v2/transactions", { accountId: account.id });
       return transactions.map((transaction) => toTransaction(transaction, account));
     },
 
