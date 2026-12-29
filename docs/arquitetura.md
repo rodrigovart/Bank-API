@@ -2,7 +2,7 @@
 
 A Bank-API usa a **arquitetura hexagonal**, também chamada de portas e adaptadores. É da mesma família da Clean Architecture: as regras de negócio ficam no centro e não sabem quem as chama, onde os dados são guardados nem de qual fornecedor eles vêm.
 
-> Hoje existem a base (configuração, `GET /health`, testes e CI) e a leitura dos bancos pela Pluggy. O resto deste documento é o desenho a seguir. Cada pasta nasce com o primeiro código que precisa dela.
+> A leitura da Pluggy, o armazenamento e as rotas existem. A tarefa diária ainda não: hoje a sincronização roda com `npm run sync`.
 
 ## O sistema
 
@@ -62,11 +62,11 @@ src/
   server.ts          partida e escolha das implementações   (existe)
   app.ts             monta o Fastify e trata os erros       (existe)
   config.ts          lê e valida o ambiente                 (existe)
-  routes/            adaptadores de entrada                 (existe, só com /health)
+  routes/            adaptadores de entrada                 (existe)
   commands/          tarefas de linha de comando            (existe)
-  domain/            regras e portas                        (existe, só a leitura dos bancos)
+  domain/            regras e portas                        (existe)
   adapters/
-    database/        armazenamento                          (previsto)
+    database/        armazenamento no PostgreSQL            (existe)
     pluggy/          cliente e tradução da Pluggy           (existe)
 test/
 ```
@@ -111,6 +111,16 @@ O adaptador resolve estes casos, e o domínio não fica sabendo deles:
 | Parcela futura chega como `PENDING` | `billMonth` diz em que fatura ela cai |
 | Contas trazem dono e CPF | Não passam do adaptador, e o CPF na descrição é escondido |
 
+## O que a sincronização garante
+
+- **Identificador próprio.** O da Pluggy muda quando o banco é reconectado. O nosso `id` não muda, e é nele que categoria e orçamento vão se apoiar.
+- **Mesmo lançamento, mesmo `id`.** A comparação usa o identificador da Pluggy e, no que sobra, dia, valor, sentido, descrição e parcela. O `providerId`, que a documentação recomenda, vem vazio no acesso pessoal. Cada guardado casa uma vez só, porque duas compras iguais no mesmo dia são duas compras.
+- **Nada é apagado.** O que some do banco deixa de aparecer e volta se reaparecer. O que é mais antigo que a leitura fica: saiu da janela da Pluggy, e não do banco.
+- **Tudo ou nada.** Cada banco é gravado em uma transação. Falha em um não impede os outros.
+- **Uma por vez.** Uma trava do PostgreSQL impede duas sincronizações juntas, e se solta sozinha se o processo morrer.
+
+Limite conhecido: conta que o banco reconectado traz com outro nome entra como conta nova. A antiga ganha `removedAt`: o saldo dela não deve entrar em soma, mas os lançamentos continuam guardados e podem se repetir nas duas.
+
 ## Escolhas
 
 | Escolha | Por quê | O que custa |
@@ -119,6 +129,9 @@ O adaptador resolve estes casos, e o domínio não fica sabendo deles:
 | Fastify, e não NestJS | Pequeno, com validação por schema e testes sem abrir porta. O NestJS traz decorators e injeção de dependência que um projeto deste tamanho não usa | A organização depende deste documento e da revisão |
 | Node roda o TypeScript direto | Sem etapa de compilação. O que é testado é o que vai para produção | Não dá para usar `enum` nem `namespace` |
 | `node:test` e Biome | Menos dependências para vigiar | Menos plugins que Jest e ESLint |
+| PostgreSQL, e não SQLite | Serve em qualquer hospedagem, inclusive nas que não guardam arquivo | Um serviço a mais para rodar |
+| SQL direto com `pg`, e não ORM | Quatro tabelas, e a comparação já é feita no domínio | Traduzir as linhas à mão |
+| Chave única entre BFF e API | Há um cliente só. A sessão do usuário fica no BFF | Trocar a chave exige mudar os dois serviços |
 | Dinheiro em centavos inteiros | Número quebrado perde centavo em soma | Converter na borda, uma vez só |
 
 ## Uma integração nova
@@ -130,6 +143,5 @@ O adaptador resolve estes casos, e o domínio não fica sabendo deles:
 
 ## Ainda em aberto
 
-- Banco de dados.
 - Hospedagem e cofre de segredos.
-- Como o Bank-BFF se autentica na Bank-API.
+- Quem dispara a sincronização diária.

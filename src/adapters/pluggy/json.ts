@@ -74,7 +74,7 @@ const brasiliaDay = new Intl.DateTimeFormat("en-CA", {
   day: "2-digit",
 });
 
-/** Dia de um instante em UTC. Compra às 23h de Brasília já é o dia seguinte em UTC. */
+/** Dia, em Brasília, de um instante que chega em UTC. Compra às 23h de Brasília já é o dia seguinte em UTC. */
 export function dayOfInstant(value: string, field: string): string {
   const instant = new Date(value);
   if (Number.isNaN(instant.getTime())) throw invalid(field);

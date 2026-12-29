@@ -54,7 +54,6 @@ export function toTransaction(
   const card = transaction.optionalObject("creditCardMetadata");
   return {
     id: transaction.text("id"),
-    bankReference: transaction.optionalText("providerId"),
     accountId: account.id,
     day: dayOfInstant(transaction.text("date"), "date"),
     description: hideCpf(transaction.text("description").trim()),
