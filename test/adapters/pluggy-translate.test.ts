@@ -171,3 +171,10 @@ test("campo fora do formato é erro que cita o nome, e não o valor", () => {
       error instanceof BankSourceError && /amount/.test(error.message) && !/secreto/.test(error.message),
   );
 });
+
+test("transferência para a mesma pessoa e fatura paga não são gasto comum", () => {
+  const purposes = ["04000000", "05100000", "05070000", "constructor", null].map(
+    (categoryId) => transaction({ categoryId }).purpose,
+  );
+  assert.deepEqual(purposes, ["own_transfer", "card_bill", "regular", "regular", "regular"]);
+});

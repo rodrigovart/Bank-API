@@ -23,6 +23,7 @@ export type TransactionRow = {
   currency: string;
   direction: Transaction["direction"];
   status: Transaction["status"];
+  purpose: Transaction["purpose"];
   installment_number: number | null;
   installment_total: number | null;
   bill_id: string | null;
@@ -60,6 +61,7 @@ export function transactionOf(row: TransactionRow): Transaction {
     currency: row.currency,
     direction: row.direction,
     status: row.status,
+    purpose: row.purpose,
     installment: number === null || total === null ? null : { number, total },
     billId: row.bill_id,
     billMonth: row.bill_month,

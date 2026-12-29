@@ -1,4 +1,4 @@
-import type { Account, Bill, Connection, ConnectionState, Transaction } from "../../domain/bank.ts";
+import type { Account, Bill, Connection, ConnectionState, Purpose, Transaction } from "../../domain/bank.ts";
 import { calendarDay, dayOfInstant, type JsonObject, toCents } from "./json.ts";
 
 const STATES: Record<string, ConnectionState> = {
@@ -9,6 +9,12 @@ const STATES: Record<string, ConnectionState> = {
   WAITING_USER_INPUT: "needs_reconnection",
   WAITING_USER_ACTION: "needs_reconnection",
 };
+
+/** Categorias da Pluggy que não são consumo. Transferência para a mesma pessoa é conferida por ela pelo documento. */
+const PURPOSES = new Map<string, Purpose>([
+  ["04000000", "own_transfer"],
+  ["05100000", "card_bill"],
+]);
 
 export function toConnection(item: JsonObject, bank: string, now: Date): Connection {
   let state = item.oneOf("status", STATES);
@@ -60,6 +66,7 @@ export function toTransaction(
     ...amountOf(transaction, account.currency),
     // O sinal do valor muda entre conta e cartão. O `type` diz o sentido nos dois.
     direction: transaction.oneOf("type", { CREDIT: "in", DEBIT: "out" } as const),
+    purpose: PURPOSES.get(transaction.optionalText("categoryId") ?? "") ?? "regular",
     status: transaction.oneOf("status", { POSTED: "posted", PENDING: "pending" } as const),
     installment: installmentOf(card),
     billId: card?.optionalText("billId") ?? null,

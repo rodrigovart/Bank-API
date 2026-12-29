@@ -49,6 +49,7 @@ export const transactionsResponse = object({
       currency: text,
       direction: text,
       status: text,
+      purpose: text,
       installment: { ...object({ number: integer, total: integer }), nullable: true },
       billId: optionalText,
       billMonth: optionalText,

@@ -112,7 +112,12 @@ test("a resposta leva todos os campos do contrato e nenhum além dele", async ()
     amountCents: 100,
     currency: "BRL",
   };
-  const kinds = { direction: "out" as const, status: "posted" as const, billId: null };
+  const kinds = {
+    direction: "out" as const,
+    status: "posted" as const,
+    purpose: "regular" as const,
+    billId: null,
+  };
   const transactions = [
     { id: "1", ...common, ...kinds, installment: null, billMonth: null },
     { id: "2", ...common, ...kinds, installment: { number: 1, total: 2 }, billMonth: "2026-02" },

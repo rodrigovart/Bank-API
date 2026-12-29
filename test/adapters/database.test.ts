@@ -37,6 +37,7 @@ const purchase = (id: string, fields: Partial<Transaction> = {}): Transaction =>
   currency: "BRL",
   direction: "out",
   status: "posted",
+  purpose: "regular",
   installment: { number: 1, total: 2 },
   billId: null,
   billMonth: "2026-02",
@@ -193,4 +194,27 @@ test("conta que deixa de vir fica marcada, mantém o histórico e volta a valer 
 
   await writer.saveReading(connection, [...renamed, ...reading("k", [purchase("t")])]);
   assert.ok((await accounts()).every(({ removedAt }) => removedAt === null));
+});
+
+test("a fatura paga por outro banco é reconhecida, e desfeita se o recebimento sumir", async (context) => {
+  const { writer, all } = await setup(context);
+  const checking = { id: "c", kind: "checking" as const, name: "Conta", currency: "BRL", balanceCents: 0 };
+  const boleto = purchase("boleto", { description: "Boleto 0231", installment: null, billMonth: null });
+  const other = { ...connection, bank: "banco-y" };
+  await writer.saveReading(other, [{ account: checking, transactions: [boleto], bills: [] }]);
+  const purposeOfBoleto = async () =>
+    (await all()).find(({ description }) => description === "Boleto 0231")?.purpose;
+  assert.equal(await purposeOfBoleto(), "regular");
+
+  const kept = purchase("x", { day: "2026-01-01" });
+  const received = purchase("r", {
+    direction: "in",
+    purpose: "card_bill",
+    day: "2026-01-12",
+    description: "Recebido",
+  });
+  await writer.saveReading(connection, reading("k", [kept, received]));
+  assert.equal(await purposeOfBoleto(), "card_bill");
+  await writer.saveReading(connection, reading("k", [kept]));
+  assert.equal(await purposeOfBoleto(), "regular");
 });
