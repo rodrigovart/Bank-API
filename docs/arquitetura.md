@@ -1,0 +1,119 @@
+# Arquitetura da Bank-API
+
+A Bank-API usa a **arquitetura hexagonal**, também chamada de portas e adaptadores. É da mesma família da Clean Architecture: as regras de negócio ficam no centro e não sabem quem as chama, onde os dados são guardados nem de qual fornecedor eles vêm.
+
+> Hoje existe só a base: configuração, `GET /health`, testes e CI. O resto deste documento é o desenho a seguir. Cada pasta nasce com o primeiro código que precisa dela.
+
+## O sistema
+
+```mermaid
+flowchart LR
+  App["Bank<br>(iPhone)"] --> BFF["Bank-BFF<br>sessão e telas"]
+  BFF --> API["Bank-API<br>regras e dados"]
+  API --> DB[("Banco de dados")]
+  API --> Pluggy["Pluggy<br>(Open Finance)"]
+  Pluggy --> Bancos["Bancos"]
+```
+
+| Serviço | Responsabilidade | Não faz |
+|---|---|---|
+| **Bank-BFF** | Login do app e respostas prontas para cada tela | Regra de negócio, armazenamento, Pluggy |
+| **Bank-API** | Regras, armazenamento e integrações | Sessão do app, formato de tela |
+
+São dois serviços para que as chaves da Pluggy e os dados fiquem em um que não precisa atender a internet. O custo é ter dois deploys.
+
+## Por dentro
+
+```mermaid
+flowchart LR
+  subgraph entrada["Adaptadores de entrada"]
+    Rotas["routes/"]
+    Agenda["tarefa diária"]
+  end
+  subgraph centro["domain/"]
+    Regras["Regras de negócio"]
+    Portas["Portas (contratos)"]
+    Regras --> Portas
+  end
+  subgraph saida["Adaptadores de saída"]
+    Banco["adapters/database/"]
+    AP["adapters/pluggy/"]
+  end
+  Rotas --> Regras
+  Agenda --> Regras
+  Banco -. implementa .-> Portas
+  AP -. implementa .-> Portas
+```
+
+As setas de dependência apontam para o centro. O domínio não importa Fastify, banco nem Pluggy.
+
+| Parte | O que faz | Equivalente no app |
+|---|---|---|
+| **Rota** | Valida a entrada, chama a regra e responde | View e ViewModel |
+| **Domínio** | Regras em TypeScript puro | Core/Models |
+| **Porta** | Contrato que o domínio pede, como "buscar os lançamentos de uma conta" | Core/Services |
+| **Adaptador de saída** | Cumpre a porta com um banco ou um fornecedor | Core/Persistence |
+| **`server.ts`** | Lê o ambiente e liga cada porta ao seu adaptador | AppContainer |
+
+### Pastas
+
+```
+src/
+  server.ts          partida e escolha das implementações   (existe)
+  app.ts             monta o Fastify e trata os erros       (existe)
+  config.ts          lê e valida o ambiente                 (existe)
+  routes/            adaptadores de entrada                 (existe, só com /health)
+  domain/            regras e portas                        (previsto)
+  adapters/
+    database/        armazenamento                          (previsto)
+    pluggy/          cliente e tradução da Pluggy           (previsto)
+test/
+```
+
+## Caminho dos dados
+
+Ler e sincronizar são separados. O app nunca espera a Pluggy, e uma falha nela não tira os dados da tela.
+
+```mermaid
+sequenceDiagram
+  participant T as Tarefa diária
+  participant D as Domínio
+  participant P as Adaptador da Pluggy
+  participant B as Banco de dados
+  participant F as Bank-BFF
+  T->>D: sincronizar
+  D->>P: situação de cada banco
+  alt banco conectado
+    D->>P: contas, faturas e lançamentos
+    P-->>D: dados já no formato do domínio
+    D->>B: compara e grava em uma transação
+  else precisa reconectar
+    D->>B: marca a situação e mantém o que já existe
+  end
+  F->>D: GET contas ou lançamentos
+  D->>B: lê o que está guardado
+  D-->>F: dados, situação e hora da última atualização
+```
+
+## Escolhas
+
+| Escolha | Por quê | O que custa |
+|---|---|---|
+| Hexagonal, e não MVC | A API vive de integração. Trocar a Pluggy ou testar sem ela não mexe nas regras. E não há View: a resposta é JSON | Mais arquivos do que chamar tudo pela rota |
+| Fastify, e não NestJS | Pequeno, com validação por schema e testes sem abrir porta. O NestJS traz decorators e injeção de dependência que um projeto deste tamanho não usa | A organização depende deste documento e da revisão |
+| Node roda o TypeScript direto | Sem etapa de compilação. O que é testado é o que vai para produção | Não dá para usar `enum` nem `namespace` |
+| `node:test` e Biome | Menos dependências para vigiar | Menos plugins que Jest e ESLint |
+| Dinheiro em centavos inteiros | Número quebrado perde centavo em soma | Converter na borda, uma vez só |
+
+## Uma integração nova
+
+1. O domínio ganha a porta, com o nome do que ele precisa, e não o do fornecedor.
+2. O adaptador nasce em `adapters/<fornecedor>/` e traduz tipos e erros.
+3. `server.ts` liga os dois.
+4. O [Bank-Agents](https://github.com/rodrigovart/Bank-Agents) ganha um arquivo em `integrations/`, para a revisão conhecer as regras do fornecedor.
+
+## Ainda em aberto
+
+- Banco de dados.
+- Hospedagem e cofre de segredos.
+- Como o Bank-BFF se autentica na Bank-API.
