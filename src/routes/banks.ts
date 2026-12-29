@@ -4,7 +4,8 @@ import { banksResponse, billsResponse, failures, protectedRoute, transactionsRes
 
 const MAX_PAGE = 500;
 const uuid = { type: "string", format: "uuid" } as const;
-const day = { type: "string", format: "date" } as const;
+/** `date` aceita o ano 0000, que o PostgreSQL não tem. */
+const day = { type: "string", format: "date", pattern: "^(?!0000)" } as const;
 
 type TransactionQuery = { from: string; to: string; accountId?: string; after?: string; limit: number };
 
@@ -73,7 +74,8 @@ export function bankRoutes(app: FastifyInstance, reader: BankReader): void {
 function parseCursor(text: string): TransactionCursor | null {
   const parts = /^(\d{4}-\d{2}-\d{2})_([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/.exec(text);
   const [, day, id] = parts ?? [];
-  // `2026-02-31` passa pelo formato e faria o banco de dados falhar.
-  if (!day || !id || new Date(`${day}T00:00:00Z`).toJSON()?.slice(0, 10) !== day) return null;
+  // `2026-02-31` e o ano 0000 passam pelo formato e fariam o banco de dados falhar.
+  if (!day || !id || day.startsWith("0000") || new Date(`${day}T00:00:00Z`).toJSON()?.slice(0, 10) !== day)
+    return null;
   return { day, id };
 }
