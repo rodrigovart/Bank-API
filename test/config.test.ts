@@ -10,12 +10,19 @@ test("sem ambiente, atende só a própria máquina", () => {
     port: 3001,
     logLevel: "info",
     serviceKey: SERVICE_KEY,
+    docs: false,
   });
 });
 
 test("usa os valores do ambiente", () => {
   const config = loadConfig({ HOST: "0.0.0.0", PORT: "8080", LOG_LEVEL: "warn", SERVICE_KEY });
-  assert.deepEqual(config, { host: "0.0.0.0", port: 8080, logLevel: "warn", serviceKey: SERVICE_KEY });
+  assert.deepEqual(config, {
+    host: "0.0.0.0",
+    port: 8080,
+    logLevel: "warn",
+    serviceKey: SERVICE_KEY,
+    docs: false,
+  });
 });
 
 for (const PORT of ["abc", "-1", "80.5", "65536", "0x10"]) {
@@ -78,4 +85,9 @@ test("exige o endereço do PostgreSQL, sem repetir a senha no erro", () => {
       (error: Error) => /DATABASE_URL/.test(error.message) && !/secreta/.test(error.message),
     );
   }
+});
+
+test("a documentação só liga na própria máquina", () => {
+  assert.equal(loadConfig({ SERVICE_KEY, DOCS: "true" }).docs, true);
+  assert.throws(() => loadConfig({ SERVICE_KEY, DOCS: "true", HOST: "0.0.0.0" }), /DOCS/);
 });

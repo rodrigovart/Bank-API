@@ -6,6 +6,8 @@ export type Config = {
   logLevel: (typeof LOG_LEVELS)[number];
   /** Chave que o Bank-BFF apresenta em toda chamada. */
   serviceKey: string;
+  /** Liga a página `/docs`, que abre sem chave. */
+  docs: boolean;
 };
 
 /** Lê o ambiente uma vez, na partida: configuração errada derruba o servidor antes da primeira requisição. */
@@ -30,7 +32,13 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     throw new Error("SERVICE_KEY precisa ter pelo menos 32 caracteres. Gere uma com: openssl rand -hex 32");
   }
 
-  return { host, port, logLevel, serviceKey };
+  const docs = env.DOCS === "true";
+  // Aberta para a rede, a página daria o mapa da API a qualquer um.
+  if (docs && !["127.0.0.1", "localhost", "::1"].includes(host)) {
+    throw new Error("DOCS só pode ser ligado quando HOST é a própria máquina.");
+  }
+
+  return { host, port, logLevel, serviceKey, docs };
 }
 
 export function loadDatabaseUrl(env: NodeJS.ProcessEnv): string {
