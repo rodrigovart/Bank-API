@@ -12,6 +12,7 @@ const item = (id: string, fields: Partial<Transaction> = {}): Transaction => ({
   currency: "BRL",
   direction: "out",
   status: "posted",
+  purpose: "regular",
   installment: null,
   billId: null,
   billMonth: null,

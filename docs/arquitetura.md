@@ -121,6 +121,10 @@ O adaptador resolve estes casos, e o domínio não fica sabendo deles:
 
 Limite conhecido: conta que o banco reconectado traz com outro nome entra como conta nova. A antiga ganha `removedAt`: o saldo dela não deve entrar em soma, mas os lançamentos continuam guardados e podem se repetir nas duas.
 
+## O que não é gasto
+
+Pagar a fatura e transferir entre contas próprias saem das somas, senão o mesmo dinheiro contaria duas vezes. A Pluggy marca a transferência pelo documento e o pagamento recebido no cartão. Na conta, a fatura às vezes aparece só como "boleto": ela é achada pelo recebimento de mesmo valor no cartão, em até 3 dias, e precisa parecer um pagamento. Na dúvida, conta como gasto. A conclusão é refeita a cada leitura, junto com ela. Por isso ela lê todos os lançamentos guardados: são poucos milhares, de uma pessoa só. Se um dia pesar, basta limitar o período.
+
 ## Escolhas
 
 | Escolha | Por quê | O que custa |

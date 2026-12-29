@@ -1,5 +1,6 @@
 import type pg from "pg";
-import type { Account, Connection } from "../../domain/bank.ts";
+import type { Account, Connection, Purpose } from "../../domain/bank.ts";
+import { type Movement, unmarkedBillPayments } from "../../domain/bill-payments.ts";
 import { accountLook, billLook, match, transactionLook, vanished } from "../../domain/match.ts";
 import type { AccountReading } from "../../domain/read-bank.ts";
 import type { BankWriter } from "../../domain/store.ts";
@@ -33,6 +34,7 @@ export function databaseWriter(pool: pg.Pool): BankWriter {
           await saveBills(client, accountId, reading);
           await saveTransactions(client, accountId, reading);
         }
+        await updatePurposes(client);
         await client.query("UPDATE banks SET synced_at = now() WHERE bank = $1", [connection.bank]);
       });
     },
@@ -162,6 +164,7 @@ async function saveTransactions(
     currency: incoming.currency,
     direction: incoming.direction,
     status: incoming.status,
+    source_purpose: incoming.purpose,
     installment_number: incoming.installment?.number ?? null,
     installment_total: incoming.installment?.total ?? null,
     bill_source_id: incoming.billId,
@@ -169,22 +172,44 @@ async function saveTransactions(
   }));
   await db.query(
     `INSERT INTO transactions (id, source_id, account_id, day, description, amount_cents, currency, direction, status,
-       installment_number, installment_total, bill_id, bill_month)
+       installment_number, installment_total, bill_id, bill_month, source_purpose)
      SELECT coalesce(line.id, gen_random_uuid()), line.source_id, $1, day, description, amount_cents, line.currency,
-       direction, status, installment_number, installment_total, bills.id, bill_month
+       direction, status, installment_number, installment_total, bills.id, bill_month, source_purpose
      FROM jsonb_to_recordset($2::jsonb) AS line (id uuid, source_id text, day date, description text,
        amount_cents bigint, currency text, direction text, status text, installment_number integer,
-       installment_total integer, bill_source_id text, bill_month text)
+       installment_total integer, bill_source_id text, bill_month text,
+       source_purpose text)
      LEFT JOIN bills ON bills.account_id = $1 AND bills.source_id = line.bill_source_id
      ON CONFLICT (id) DO UPDATE SET source_id = excluded.source_id, day = excluded.day,
        description = excluded.description, amount_cents = excluded.amount_cents, currency = excluded.currency,
        direction = excluded.direction, status = excluded.status, installment_number = excluded.installment_number,
        installment_total = excluded.installment_total, bill_id = excluded.bill_id,
-       bill_month = excluded.bill_month, removed_at = NULL`,
+       bill_month = excluded.bill_month, source_purpose = excluded.source_purpose, removed_at = NULL`,
     [accountId, JSON.stringify(lines)],
   );
   await db.query(
     "UPDATE transactions SET removed_at = now() WHERE id = ANY($1::uuid[]) AND removed_at IS NULL",
     [vanished(missing, transactions).map(({ id }) => id)],
+  );
+}
+
+/** Olha todos os bancos, e não só o que acabou de ser lido: a fatura de um costuma ser paga pela conta de outro. */
+async function updatePurposes(db: Queryable): Promise<void> {
+  const { rows } = await db.query<TransactionRow & { source_purpose: Purpose; is_card: boolean }>(
+    `SELECT transactions.*, kind = 'credit_card' AS is_card
+     FROM transactions JOIN accounts ON accounts.id = account_id WHERE transactions.removed_at IS NULL
+     ORDER BY day, transactions.id`,
+  );
+  const movements: Movement[] = rows.map((row) => ({
+    ...transactionOf(row),
+    purpose: row.source_purpose,
+    isCard: row.is_card,
+  }));
+  await db.query(
+    `UPDATE transactions SET purpose = concluded.purpose
+     FROM (SELECT id, CASE WHEN id = ANY($1::uuid[]) THEN 'card_bill' ELSE source_purpose END AS purpose
+           FROM transactions) AS concluded
+     WHERE concluded.id = transactions.id AND concluded.purpose <> transactions.purpose`,
+    [[...unmarkedBillPayments(movements)]],
   );
 }

@@ -46,7 +46,7 @@ Todas pedem `Authorization: Bearer <SERVICE_KEY>`, menos `/health`. Dinheiro em 
 |---|---|
 | `GET /health` | Se o processo está de pé |
 | `GET /v1/banks` | Bancos, situação, última atualização, contas e cartões |
-| `GET /v1/transactions?from=&to=` | Lançamentos do período, do mais novo ao mais antigo. Aceita `accountId`, `limit` (até 500) e `after`, com o `next` da página anterior |
+| `GET /v1/transactions?from=&to=` | Lançamentos do período, do mais novo ao mais antigo. `purpose` diz se é comum (`regular`), fatura paga (`card_bill`) ou transferência entre contas próprias (`own_transfer`); só o primeiro é gasto ou entrada. Aceita `accountId`, `limit` (até 500) e `after`, com o `next` da página anterior |
 | `GET /v1/cards/:cardId/bills` | Faturas do cartão |
 
 O Node roda o TypeScript direto, sem etapa de compilação. O `tsc` só confere os tipos.

@@ -171,3 +171,16 @@ test("campo fora do formato é erro que cita o nome, e não o valor", () => {
       error instanceof BankSourceError && /amount/.test(error.message) && !/secreto/.test(error.message),
   );
 });
+
+for (const [categoryId, purpose] of [
+  ["04000000", "own_transfer"],
+  ["04020000", "own_transfer"],
+  ["05100000", "card_bill"],
+  ["05070000", "regular"],
+  ["05090004", "regular"],
+  [null, "regular"],
+]) {
+  test(`categoria ${categoryId} é ${purpose}`, () => {
+    assert.equal(transaction({ categoryId }).purpose, purpose);
+  });
+}

@@ -40,6 +40,12 @@ export type CreditCard = {
 
 export type Account = BankAccount | CreditCard;
 
+/**
+ * Nem toda saída é gasto. As compras do cartão já contaram quando foram feitas, então pagar a fatura não conta de novo.
+ * Transferência entre contas da própria pessoa só muda o dinheiro de lugar.
+ */
+export type Purpose = "regular" | "card_bill" | "own_transfer";
+
 export type Transaction = {
   id: string;
   accountId: string;
@@ -50,6 +56,7 @@ export type Transaction = {
   currency: string;
   /** `out` é gasto ou saída. `in` é entrada, estorno ou pagamento da fatura. */
   direction: "in" | "out";
+  purpose: Purpose;
   status: "posted" | "pending";
   installment: { number: number; total: number } | null;
   billId: string | null;
