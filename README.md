@@ -40,7 +40,9 @@ As tabelas são criadas e atualizadas sozinhas, na partida do servidor e da sinc
 
 ## Rotas
 
-Todas pedem `Authorization: Bearer <SERVICE_KEY>`, menos `/health`. Dinheiro em centavos, dias em `AAAA-MM-DD`.
+Com `DOCS=true` no `.env`, a documentação interativa abre em <http://127.0.0.1:3001/docs>, e o arquivo OpenAPI, em `/docs/json`. Ela é gerada dos schemas das rotas e só liga na própria máquina.
+
+Todas pedem `Authorization: Bearer <SERVICE_KEY>`, menos `/health` e a página `/docs`. Dinheiro em centavos, dias em `AAAA-MM-DD`.
 
 | Rota | Devolve |
 |---|---|

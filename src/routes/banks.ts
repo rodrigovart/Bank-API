@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { BankReader, TransactionCursor } from "../domain/store.ts";
-import { banksResponse, billsResponse, transactionsResponse } from "./schemas.ts";
+import { banksResponse, billsResponse, failures, protectedRoute, transactionsResponse } from "./schemas.ts";
 
 const MAX_PAGE = 500;
 const uuid = { type: "string", format: "uuid" } as const;
@@ -9,15 +9,27 @@ const day = { type: "string", format: "date" } as const;
 type TransactionQuery = { from: string; to: string; accountId?: string; after?: string; limit: number };
 
 export function bankRoutes(app: FastifyInstance, reader: BankReader): void {
-  app.get("/v1/banks", { schema: { response: { 200: banksResponse } } }, async () => ({
-    banks: await reader.banks(),
-  }));
+  app.get(
+    "/v1/banks",
+    {
+      schema: {
+        ...protectedRoute,
+        summary: "Bancos, contas e cartões",
+        response: { 200: banksResponse, 401: failures[401] },
+      },
+    },
+    async () => ({
+      banks: await reader.banks(),
+    }),
+  );
 
   app.get<{ Querystring: TransactionQuery }>(
     "/v1/transactions",
     {
       schema: {
-        response: { 200: transactionsResponse },
+        ...protectedRoute,
+        summary: "Lançamentos de um período",
+        response: { 200: transactionsResponse, 400: failures[400], 401: failures[401] },
         querystring: {
           type: "object",
           required: ["from", "to"],
@@ -25,7 +37,7 @@ export function bankRoutes(app: FastifyInstance, reader: BankReader): void {
             from: day,
             to: day,
             accountId: uuid,
-            after: { type: "string", maxLength: 100 },
+            after: { type: "string", maxLength: 100, description: "O `next` da página anterior." },
             limit: { type: "integer", minimum: 1, maximum: MAX_PAGE, default: MAX_PAGE },
           },
         },
@@ -45,8 +57,10 @@ export function bankRoutes(app: FastifyInstance, reader: BankReader): void {
     "/v1/cards/:cardId/bills",
     {
       schema: {
+        ...protectedRoute,
+        summary: "Faturas de um cartão",
         params: { type: "object", required: ["cardId"], properties: { cardId: uuid } },
-        response: { 200: billsResponse },
+        response: { 200: billsResponse, ...failures },
       },
     },
     async ({ params }, reply) => {

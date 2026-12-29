@@ -9,5 +9,5 @@ export const fakeReader: BankReader = {
   bills: async () => [],
 };
 
-export const testApp = (reader: BankReader = fakeReader) =>
-  buildApp({ logLevel: "silent", serviceKey: SERVICE_KEY, reader });
+export const testApp = (reader: BankReader = fakeReader, docs = false) =>
+  buildApp({ logLevel: "silent", serviceKey: SERVICE_KEY, docs, reader });

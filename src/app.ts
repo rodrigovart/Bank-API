@@ -3,12 +3,13 @@ import type { Config } from "./config.ts";
 import type { BankReader } from "./domain/store.ts";
 import { requireServiceKey } from "./routes/authentication.ts";
 import { bankRoutes } from "./routes/banks.ts";
+import { docsRoutes } from "./routes/docs.ts";
 import { healthRoutes } from "./routes/health.ts";
 
-type Dependencies = Pick<Config, "logLevel" | "serviceKey"> & { reader: BankReader };
+type Dependencies = Pick<Config, "logLevel" | "serviceKey" | "docs"> & { reader: BankReader };
 
 /** Monta o servidor sem abrir porta, para os testes usarem o mesmo que vai para produção. */
-export function buildApp({ logLevel, serviceKey, reader }: Dependencies): FastifyInstance {
+export function buildApp({ logLevel, serviceKey, docs, reader }: Dependencies): FastifyInstance {
   const app = Fastify({ logger: { level: logLevel } });
 
   app.setErrorHandler<FastifyError>((error, request, reply) => {
@@ -21,6 +22,7 @@ export function buildApp({ logLevel, serviceKey, reader }: Dependencies): Fastif
     return reply.code(500).send({ error: "Erro interno." });
   });
 
+  if (docs) docsRoutes(app);
   app.register(healthRoutes);
   // Tudo que entrar neste bloco exige a chave. Rota nova de dados nasce aqui dentro.
   app.register(async (protectedApp) => {
