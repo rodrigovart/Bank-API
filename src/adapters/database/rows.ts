@@ -10,6 +10,7 @@ export type AccountRow = {
   balance_cents: number | null;
   limit_cents: number | null;
   used_limit_cents: number | null;
+  removed_at: string | null;
 };
 
 export type TransactionRow = {

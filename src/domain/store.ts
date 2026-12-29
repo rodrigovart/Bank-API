@@ -1,10 +1,13 @@
 import type { Account, Bill, Connection, Day, Transaction } from "./bank.ts";
 import type { AccountReading } from "./read-bank.ts";
 
+/** `removedAt` marca a conta que deixou de vir do banco: o histórico continua, mas o saldo não entra em soma. */
+export type StoredAccount = Account & { removedAt: string | null };
+
 export type StoredBank = Connection & {
   /** Quando os dados guardados foram lidos por inteiro pela última vez. */
   syncedAt: string | null;
-  accounts: Account[];
+  accounts: StoredAccount[];
 };
 
 export type TransactionFilter = { from: Day; to: Day; accountId: string | null };

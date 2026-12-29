@@ -74,7 +74,7 @@ async function upsertBank(db: Queryable, { bank, state, lastUpdatedAt }: Connect
   );
 }
 
-/** Devolve o nosso `id` de cada conta, na ordem recebida. Conta que não veio continua guardada. */
+/** Devolve o nosso `id` de cada conta, na ordem recebida. Conta que não veio é marcada, e não apagada. */
 async function saveAccounts(db: Queryable, bank: string, accounts: Account[]): Promise<string[]> {
   const { rows } = await db.query<AccountRow>("SELECT * FROM accounts WHERE bank = $1", [bank]);
   const stored = rows.map((row) => ({ ...accountOf(row), sourceId: row.source_id }));
@@ -99,11 +99,18 @@ async function saveAccounts(db: Queryable, bank: string, accounts: Account[]): P
        VALUES (coalesce($1::uuid, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8, $9)
        ON CONFLICT (id) DO UPDATE SET source_id = excluded.source_id, kind = excluded.kind, name = excluded.name,
          currency = excluded.currency, balance_cents = excluded.balance_cents, limit_cents = excluded.limit_cents,
-         used_limit_cents = excluded.used_limit_cents
+         used_limit_cents = excluded.used_limit_cents, removed_at = NULL
        RETURNING id`,
       values,
     );
     ids.push(...saved.rows.map(({ id }) => id));
+  }
+  // Leitura sem conta nenhuma não prova que todas sumiram.
+  if (ids.length > 0) {
+    await db.query(
+      "UPDATE accounts SET removed_at = now() WHERE bank = $1 AND removed_at IS NULL AND id <> ALL($2::uuid[])",
+      [bank, ids],
+    );
   }
   return ids;
 }

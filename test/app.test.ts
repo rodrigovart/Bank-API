@@ -85,3 +85,61 @@ test("cartão que não existe é 404", async () => {
     404,
   );
 });
+
+test("a resposta leva todos os campos do contrato e nenhum além dele", async () => {
+  const account = {
+    id: "a",
+    kind: "checking" as const,
+    name: "Conta",
+    currency: "BRL",
+    balanceCents: -5,
+    removedAt: null,
+  };
+  const card = {
+    id: "k",
+    kind: "credit_card" as const,
+    name: "Cartão",
+    currency: "BRL",
+    limitCents: 100,
+    usedLimitCents: null,
+    removedAt: "2026-01-10T03:00:00.000Z",
+  };
+  const bank = { bank: "banco-x", state: "connected" as const, lastUpdatedAt: null, syncedAt: null };
+  const common = {
+    accountId: "k",
+    day: "2026-01-10",
+    description: "Loja X",
+    amountCents: 100,
+    currency: "BRL",
+  };
+  const kinds = { direction: "out" as const, status: "posted" as const, billId: null };
+  const transactions = [
+    { id: "1", ...common, ...kinds, installment: null, billMonth: null },
+    { id: "2", ...common, ...kinds, installment: { number: 1, total: 2 }, billMonth: "2026-02" },
+  ];
+  const bill = {
+    id: "f",
+    dueDay: "2026-02-05",
+    closingDay: null,
+    totalCents: 100,
+    minimumPaymentCents: null,
+    currency: "BRL",
+  };
+  const extra = { taxNumber: "111.111.111-11" };
+  const app = testApp({
+    banks: async () => [{ ...bank, ...extra, accounts: [{ ...account, ...extra }, card] }],
+    transactions: async () => ({
+      transactions: transactions.map((item) => ({ ...item, ...extra })),
+      next: null,
+    }),
+    bills: async () => [{ ...bill, ...extra }],
+  });
+  const bodies = await Promise.all(
+    DATA_ROUTES.map(async (url) => (await app.inject({ url, headers: { authorization } })).json()),
+  );
+  assert.deepEqual(bodies, [
+    { banks: [{ ...bank, accounts: [account, card] }] },
+    { transactions, next: null },
+    { bills: [bill] },
+  ]);
+});

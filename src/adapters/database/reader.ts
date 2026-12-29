@@ -32,7 +32,11 @@ export function databaseReader(pool: pg.Pool): BankReader {
         state: row.state,
         lastUpdatedAt: row.last_updated_at,
         syncedAt: row.synced_at,
-        accounts: row.accounts.map(accountOf),
+        accounts: row.accounts.map((account) => ({
+          ...accountOf(account),
+          // Dentro do JSON a data não passa pelo conversor da conexão.
+          removedAt: account.removed_at && new Date(account.removed_at).toISOString(),
+        })),
       }));
     },
 

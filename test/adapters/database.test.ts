@@ -64,7 +64,7 @@ test("devolve o que foi gravado, com os nossos identificadores", async (context)
   assert.deepEqual(bank, {
     ...connection,
     syncedAt: bank.syncedAt,
-    accounts: [{ ...card("k"), id: account.id }],
+    accounts: [{ ...card("k"), id: account.id, removedAt: null }],
   });
   const [savedBill] = (await reader.bills(account.id)) ?? [];
   assert.deepEqual(savedBill, { ...bill("f"), id: savedBill?.id });
@@ -169,5 +169,28 @@ test("migrar ao mesmo tempo, ou de novo, não repete arquivo", async (context) =
   await pool.query("DROP TABLE transactions, bills, accounts, banks, migrations");
   await Promise.all([migrate(pool), migrate(pool)]);
   await migrate(pool);
-  assert.equal((await pool.query("SELECT * FROM migrations")).rowCount, 1);
+  const { rows } = await pool.query<{ file: string }>("SELECT file FROM migrations ORDER BY file");
+  assert.deepEqual(rows[0]?.file, "001-bancos.sql");
+  assert.equal(new Set(rows.map(({ file }) => file)).size, rows.length);
+});
+
+test("conta que deixa de vir fica marcada, mantém o histórico e volta a valer se reaparecer", async (context) => {
+  const { reader, writer, all } = await setup(context);
+  const accounts = async () => (await reader.banks())[0]?.accounts ?? [];
+  await writer.saveReading(connection, reading("k", [purchase("t")]));
+
+  await writer.saveReading(connection, []);
+  assert.equal((await accounts())[0]?.removedAt, null);
+
+  const renamed = [{ account: { ...card("k2"), name: "Outro nome" }, transactions: [], bills: [] }];
+  await writer.saveReading(connection, renamed);
+  const removed = (await accounts()).filter(({ removedAt }) => removedAt !== null);
+  assert.deepEqual(
+    removed.map(({ name }) => name),
+    ["Cartão X"],
+  );
+  assert.equal((await all()).length, 1);
+
+  await writer.saveReading(connection, [...renamed, ...reading("k", [purchase("t")])]);
+  assert.ok((await accounts()).every(({ removedAt }) => removedAt === null));
 });

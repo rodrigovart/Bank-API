@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { BankReader, TransactionCursor } from "../domain/store.ts";
+import { banksResponse, billsResponse, transactionsResponse } from "./schemas.ts";
 
 const MAX_PAGE = 500;
 const uuid = { type: "string", format: "uuid" } as const;
@@ -8,12 +9,15 @@ const day = { type: "string", format: "date" } as const;
 type TransactionQuery = { from: string; to: string; accountId?: string; after?: string; limit: number };
 
 export function bankRoutes(app: FastifyInstance, reader: BankReader): void {
-  app.get("/v1/banks", async () => ({ banks: await reader.banks() }));
+  app.get("/v1/banks", { schema: { response: { 200: banksResponse } } }, async () => ({
+    banks: await reader.banks(),
+  }));
 
   app.get<{ Querystring: TransactionQuery }>(
     "/v1/transactions",
     {
       schema: {
+        response: { 200: transactionsResponse },
         querystring: {
           type: "object",
           required: ["from", "to"],
@@ -39,7 +43,12 @@ export function bankRoutes(app: FastifyInstance, reader: BankReader): void {
 
   app.get<{ Params: { cardId: string } }>(
     "/v1/cards/:cardId/bills",
-    { schema: { params: { type: "object", required: ["cardId"], properties: { cardId: uuid } } } },
+    {
+      schema: {
+        params: { type: "object", required: ["cardId"], properties: { cardId: uuid } },
+        response: { 200: billsResponse },
+      },
+    },
     async ({ params }, reply) => {
       const bills = await reader.bills(params.cardId);
       return bills === null ? reply.code(404).send({ error: "Cartão não encontrado." }) : { bills };
