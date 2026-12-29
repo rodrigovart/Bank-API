@@ -1,5 +1,5 @@
 import type pg from "pg";
-import type { Account, Connection } from "../../domain/bank.ts";
+import type { Account, Connection, Purpose } from "../../domain/bank.ts";
 import { type Movement, unmarkedBillPayments } from "../../domain/bill-payments.ts";
 import { accountLook, billLook, match, transactionLook, vanished } from "../../domain/match.ts";
 import type { AccountReading } from "../../domain/read-bank.ts";
@@ -195,12 +195,16 @@ async function saveTransactions(
 
 /** Olha todos os bancos, e não só o que acabou de ser lido: a fatura de um costuma ser paga pela conta de outro. */
 async function updatePurposes(db: Queryable): Promise<void> {
-  const { rows } = await db.query<TransactionRow & { is_card: boolean }>(
-    `SELECT transactions.*, source_purpose AS purpose, kind = 'credit_card' AS is_card
+  const { rows } = await db.query<TransactionRow & { source_purpose: Purpose; is_card: boolean }>(
+    `SELECT transactions.*, kind = 'credit_card' AS is_card
      FROM transactions JOIN accounts ON accounts.id = account_id WHERE transactions.removed_at IS NULL
      ORDER BY day, transactions.id`,
   );
-  const movements: Movement[] = rows.map((row) => ({ ...transactionOf(row), isCard: row.is_card }));
+  const movements: Movement[] = rows.map((row) => ({
+    ...transactionOf(row),
+    purpose: row.source_purpose,
+    isCard: row.is_card,
+  }));
   await db.query(
     `UPDATE transactions SET purpose = concluded.purpose
      FROM (SELECT id, CASE WHEN id = ANY($1::uuid[]) THEN 'card_bill' ELSE source_purpose END AS purpose

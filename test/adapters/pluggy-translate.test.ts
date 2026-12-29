@@ -172,9 +172,15 @@ test("campo fora do formato é erro que cita o nome, e não o valor", () => {
   );
 });
 
-test("transferência para a mesma pessoa e fatura paga não são gasto comum", () => {
-  const purposes = ["04000000", "05100000", "05070000", "constructor", null].map(
-    (categoryId) => transaction({ categoryId }).purpose,
-  );
-  assert.deepEqual(purposes, ["own_transfer", "card_bill", "regular", "regular", "regular"]);
-});
+for (const [categoryId, purpose] of [
+  ["04000000", "own_transfer"],
+  ["04020000", "own_transfer"],
+  ["05100000", "card_bill"],
+  ["05070000", "regular"],
+  ["05090004", "regular"],
+  [null, "regular"],
+]) {
+  test(`categoria ${categoryId} é ${purpose}`, () => {
+    assert.equal(transaction({ categoryId }).purpose, purpose);
+  });
+}

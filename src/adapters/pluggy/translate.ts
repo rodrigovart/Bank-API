@@ -10,11 +10,14 @@ const STATES: Record<string, ConnectionState> = {
   WAITING_USER_ACTION: "needs_reconnection",
 };
 
-/** Categorias da Pluggy que não são consumo. Transferência para a mesma pessoa é conferida por ela pelo documento. */
-const PURPOSES = new Map<string, Purpose>([
-  ["04000000", "own_transfer"],
-  ["05100000", "card_bill"],
-]);
+/**
+ * Categorias da Pluggy que não são consumo (`GET /categories`). As transferências em geral são `05`; as `04` são só as
+ * da mesma pessoa, com uma subcategoria por meio, como Pix e TED.
+ */
+function purposeOf(categoryId: string | null): Purpose {
+  if (categoryId?.startsWith("04")) return "own_transfer";
+  return categoryId === "05100000" ? "card_bill" : "regular";
+}
 
 export function toConnection(item: JsonObject, bank: string, now: Date): Connection {
   let state = item.oneOf("status", STATES);
@@ -66,7 +69,7 @@ export function toTransaction(
     ...amountOf(transaction, account.currency),
     // O sinal do valor muda entre conta e cartão. O `type` diz o sentido nos dois.
     direction: transaction.oneOf("type", { CREDIT: "in", DEBIT: "out" } as const),
-    purpose: PURPOSES.get(transaction.optionalText("categoryId") ?? "") ?? "regular",
+    purpose: purposeOf(transaction.optionalText("categoryId")),
     status: transaction.oneOf("status", { POSTED: "posted", PENDING: "pending" } as const),
     installment: installmentOf(card),
     billId: card?.optionalText("billId") ?? null,
