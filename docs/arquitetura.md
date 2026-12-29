@@ -2,7 +2,7 @@
 
 A Bank-API usa a **arquitetura hexagonal**, também chamada de portas e adaptadores. É da mesma família da Clean Architecture: as regras de negócio ficam no centro e não sabem quem as chama, onde os dados são guardados nem de qual fornecedor eles vêm.
 
-> Hoje existe só a base: configuração, `GET /health`, testes e CI. O resto deste documento é o desenho a seguir. Cada pasta nasce com o primeiro código que precisa dela.
+> Hoje existem a base (configuração, `GET /health`, testes e CI) e a leitura dos bancos pela Pluggy. O resto deste documento é o desenho a seguir. Cada pasta nasce com o primeiro código que precisa dela.
 
 ## O sistema
 
@@ -53,7 +53,7 @@ As setas de dependência apontam para o centro. O domínio não importa Fastify,
 | **Domínio** | Regras em TypeScript puro | Core/Models |
 | **Porta** | Contrato que o domínio pede, como "buscar os lançamentos de uma conta" | Core/Services |
 | **Adaptador de saída** | Cumpre a porta com um banco ou um fornecedor | Core/Persistence |
-| **`server.ts`** | Lê o ambiente e liga cada porta ao seu adaptador | AppContainer |
+| **`server.ts` e `commands/`** | Leem o ambiente e ligam cada porta ao seu adaptador | AppContainer |
 
 ### Pastas
 
@@ -63,10 +63,11 @@ src/
   app.ts             monta o Fastify e trata os erros       (existe)
   config.ts          lê e valida o ambiente                 (existe)
   routes/            adaptadores de entrada                 (existe, só com /health)
-  domain/            regras e portas                        (previsto)
+  commands/          tarefas de linha de comando            (existe)
+  domain/            regras e portas                        (existe, só a leitura dos bancos)
   adapters/
     database/        armazenamento                          (previsto)
-    pluggy/          cliente e tradução da Pluggy           (previsto)
+    pluggy/          cliente e tradução da Pluggy           (existe)
 test/
 ```
 
@@ -94,6 +95,21 @@ sequenceDiagram
   D->>B: lê o que está guardado
   D-->>F: dados, situação e hora da última atualização
 ```
+
+## O que a Pluggy tem de particular
+
+O adaptador resolve estes casos, e o domínio não fica sabendo deles:
+
+| Na Pluggy | No domínio |
+|---|---|
+| Autorização vencida devolve listas vazias, sem erro | A situação é conferida antes e depois da leitura. Se mudou, a leitura é descartada |
+| Toda conexão pessoal se chama "MeuPluggy" | O nome do banco vem da configuração, junto com o `itemId` |
+| Lançamento em UTC; vencimento e fechamento da fatura sem fuso | Os dois viram o dia de Brasília, cada um do seu jeito |
+| O sinal do valor muda entre conta e cartão | Valor sempre positivo, com `direction` |
+| Compra no exterior traz o valor original e o convertido | Usa o convertido. Sem ele, mantém a moeda original |
+| `balance` do cartão nem sempre é o limite usado | Limite usado é o total menos o disponível |
+| Parcela futura chega como `PENDING` | `billMonth` diz em que fatura ela cai |
+| Contas trazem dono e CPF | Não passam do adaptador, e o CPF na descrição é escondido |
 
 ## Escolhas
 
