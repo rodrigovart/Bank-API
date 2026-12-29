@@ -4,6 +4,8 @@ export type Config = {
   host: string;
   port: number;
   logLevel: (typeof LOG_LEVELS)[number];
+  /** Chave que o Bank-BFF apresenta em toda chamada. */
+  serviceKey: string;
 };
 
 /** Lê o ambiente uma vez, na partida: configuração errada derruba o servidor antes da primeira requisição. */
@@ -23,7 +25,19 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     throw new Error(`LOG_LEVEL precisa ser um destes: ${LOG_LEVELS.join(", ")}.`);
   }
 
-  return { host, port, logLevel };
+  const serviceKey = env.SERVICE_KEY ?? "";
+  if (serviceKey.length < 32) {
+    throw new Error("SERVICE_KEY precisa ter pelo menos 32 caracteres. Gere uma com: openssl rand -hex 32");
+  }
+
+  return { host, port, logLevel, serviceKey };
+}
+
+export function loadDatabaseUrl(env: NodeJS.ProcessEnv): string {
+  const url = env.DATABASE_URL ?? "";
+  if (!/^postgres(ql)?:\/\//.test(url))
+    throw new Error("DATABASE_URL precisa ser um endereço postgresql://.");
+  return url;
 }
 
 export type PluggyConfig = {

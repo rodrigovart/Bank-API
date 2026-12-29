@@ -42,8 +42,6 @@ export type Account = BankAccount | CreditCard;
 
 export type Transaction = {
   id: string;
-  /** Identificador dado pelo banco. Sobrevive a uma reconexão, quando o `id` muda. */
-  bankReference: string | null;
   accountId: string;
   day: Day;
   description: string;

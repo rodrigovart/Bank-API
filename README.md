@@ -8,17 +8,20 @@ API do [Bank](https://github.com/rodrigovart/Bank), um app de controle de finan�
 Bank (iPhone) → Bank-BFF → Bank-API → banco de dados e Pluggy
 ```
 
-Hoje existem a base (configuração, `GET /health`, testes e CI) e a leitura dos bancos pela Pluggy, que ainda não é guardada nem exposta em rota.
+Hoje ela lê os bancos pela Pluggy, guarda no PostgreSQL e entrega ao Bank-BFF por rotas protegidas. Falta publicar.
 
 A arquitetura é a hexagonal (portas e adaptadores). As camadas, o caminho dos dados e o porquê das escolhas estão em [docs/arquitetura.md](docs/arquitetura.md).
 
 ## Como rodar
 
-Precisa do Node na versão do [`.nvmrc`](.nvmrc).
+Precisa do Node na versão do [`.nvmrc`](.nvmrc) e do PostgreSQL 18.
 
 ```bash
+createdb bank_api
+createdb bank_api_test   # usado só pelos testes
 npm ci
-cp .env.example .env
+cp .env.example .env     # e preencha
+npm run sync
 npm run dev
 curl http://127.0.0.1:3001/health
 ```
@@ -28,9 +31,23 @@ curl http://127.0.0.1:3001/health
 | `npm run dev` | Sobe o servidor e reinicia quando um arquivo muda |
 | `npm start` | Sobe o servidor |
 | `npm test` | Roda os testes |
+| `npm run sync` | Lê os bancos e guarda. Pode repetir: não duplica |
 | `npm run pluggy:check` | Confere a ligação com a Pluggy. Só lê, e mostra situação e quantidades, sem valores |
 | `npm run check` | Lint, tipos e testes, como no CI |
 | `npm run format` | Formata o código |
+
+As tabelas são criadas e atualizadas sozinhas, na partida do servidor e da sincronização. Os testes usam `TEST_DATABASE_URL`, ou `postgresql://localhost/bank_api_test` se ela não existir.
+
+## Rotas
+
+Todas pedem `Authorization: Bearer <SERVICE_KEY>`, menos `/health`. Dinheiro em centavos, dias em `AAAA-MM-DD`.
+
+| Rota | Devolve |
+|---|---|
+| `GET /health` | Se o processo está de pé |
+| `GET /v1/banks` | Bancos, situação, última atualização, contas e cartões |
+| `GET /v1/transactions?from=&to=` | Lançamentos do período, do mais novo ao mais antigo. Aceita `accountId`, `limit` (até 500) e `after`, com o `next` da página anterior |
+| `GET /v1/cards/:cardId/bills` | Faturas do cartão |
 
 O Node roda o TypeScript direto, sem etapa de compilação. O `tsc` só confere os tipos.
 
@@ -42,8 +59,9 @@ Cada PR passa pelo CI e por uma revisão automática. O agente fica no [Bank-Age
 
 ## Roadmap
 
-- [ ] Banco de dados e hospedagem
-- [ ] Autenticação do Bank-BFF
-- [ ] Contas, cartões e transações
+- [x] Banco de dados
+- [x] Autenticação do Bank-BFF
+- [x] Contas, cartões, faturas e lançamentos
+- [ ] Hospedagem e tarefa diária
 - [x] Leitura dos bancos pela Pluggy
-- [ ] Sincronização diária, guardando o que foi lido
+- [x] Sincronização, guardando o que foi lido
