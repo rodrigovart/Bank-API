@@ -2,7 +2,7 @@
 
 A Bank-API usa a **arquitetura hexagonal**, também chamada de portas e adaptadores. É da mesma família da Clean Architecture: as regras de negócio ficam no centro e não sabem quem as chama, onde os dados são guardados nem de qual fornecedor eles vêm.
 
-> A leitura da Pluggy, o armazenamento e as rotas existem. A tarefa diária ainda não: hoje a sincronização roda com `npm run sync`.
+> A leitura da Pluggy, o armazenamento, as rotas, a sincronização e o backup diários existem. Como tudo roda está em [hospedagem.md](hospedagem.md). No Mac, a sincronização roda com `npm run sync`.
 
 ## O sistema
 
@@ -158,7 +158,3 @@ As somas saem prontas em `/v1/totals`, para uma tela de 12 meses não ler milhar
 2. O adaptador nasce em `adapters/<fornecedor>/` e traduz tipos e erros.
 3. `server.ts` liga os dois.
 4. O [Bank-Agents](https://github.com/rodrigovart/Bank-Agents) ganha um arquivo em `integrations/`, para a revisão conhecer as regras do fornecedor.
-
-## Ainda em aberto
-
-- Publicação. O plano, com a sincronização e o backup diários, está em [hospedagem.md](hospedagem.md).

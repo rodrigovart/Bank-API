@@ -38,6 +38,9 @@ export type TransactionRow = {
 
 /** Se o lançamento entra nas somas, em SQL. Só está escrito aqui. */
 export const COUNTS_IN_TOTALS = "coalesce(counts_choice, purpose = 'regular')";
+/** O mesmo que `nameKey`, em SQL: a busca não traz o histórico inteiro para comparar aqui. */
+export const nameKeyOf = (column: string): string =>
+  `lower(regexp_replace(regexp_replace(normalize(${column}, NFD), '[\\u0300-\\u036f]', '', 'g'), '\\s+', ' ', 'g'))`;
 /** Para ler um lançamento com `storedTransactionOf`. */
 export const STORED_COLUMNS = `transactions.*, ${COUNTS_IN_TOTALS} AS counts_in_totals`;
 export type StoredTransactionRow = TransactionRow & { counts_in_totals: boolean };

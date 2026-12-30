@@ -7,6 +7,7 @@ export const SERVICE_KEY = "chave-falsa-de-teste-com-32-caracteres";
 export const fakeReader: BankReader = {
   banks: async () => [],
   transactions: async () => ({ transactions: [], next: null }),
+  months: async () => [],
   totals: async () => [],
   bills: async () => [],
 };

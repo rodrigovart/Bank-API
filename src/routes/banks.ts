@@ -1,10 +1,11 @@
 import type { FastifyInstance } from "fastify";
 import type { BankReader, TransactionCursor } from "../domain/store.ts";
-import { body, day, month, uuid } from "./inputs.ts";
+import { body, day, month, searchText, uuid } from "./inputs.ts";
 import {
   banksResponse,
   billsResponse,
   failures,
+  monthsResponse,
   protectedRoute,
   totalsResponse,
   transactionsResponse,
@@ -12,7 +13,14 @@ import {
 
 const MAX_PAGE = 500;
 
-type TransactionQuery = { from: string; to: string; accountId?: string; after?: string; limit: number };
+type TransactionQuery = {
+  from: string;
+  to: string;
+  accountId?: string;
+  text?: string;
+  after?: string;
+  limit: number;
+};
 
 export function bankRoutes(app: FastifyInstance, reader: BankReader): void {
   app.get(
@@ -43,6 +51,7 @@ export function bankRoutes(app: FastifyInstance, reader: BankReader): void {
             from: day,
             to: day,
             accountId: uuid,
+            text: searchText,
             after: { type: "string", maxLength: 100, description: "O `next` da página anterior." },
             limit: { type: "integer", minimum: 1, maximum: MAX_PAGE, default: MAX_PAGE },
           },
@@ -53,10 +62,22 @@ export function bankRoutes(app: FastifyInstance, reader: BankReader): void {
       const after = query.after === undefined ? null : parseCursor(query.after);
       if (query.after !== undefined && after === null)
         return reply.code(400).send({ error: "Cursor inválido." });
-      const { from, to, accountId = null, limit } = query;
-      const { transactions, next } = await reader.transactions({ from, to, accountId }, after, limit);
+      const { from, to, accountId = null, text, limit } = query;
+      const { transactions, next } = await reader.transactions({ from, to, accountId, text }, after, limit);
       return { transactions, next: next && `${next.day}_${next.id}` };
     },
+  );
+
+  app.get(
+    "/v1/months",
+    {
+      schema: {
+        ...protectedRoute,
+        summary: "Meses com lançamento",
+        response: { 200: monthsResponse, 401: failures[401] },
+      },
+    },
+    async () => ({ months: await reader.months() }),
   );
 
   app.get<{ Querystring: { from: string; to: string } }>(
