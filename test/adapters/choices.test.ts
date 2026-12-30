@@ -167,6 +167,31 @@ test("a escolha da pessoa sobrevive a outra leitura do banco", async (context) =
   ]);
 });
 
+test("a escolha feita em uma parcela pendente continua depois que a fatura fecha", async (context) => {
+  const { read, all, transactions } = await setup(context);
+  const installment = { number: 2, total: 3 };
+  const other = fromBank("z", "Mercado", 100);
+  await read([other, fromBank("a", "Loja", 1000, { status: "pending", installment, day: "2026-02-10" })]);
+  const chosen = (await all()).find(({ description }) => description === "Loja");
+  assert.ok(chosen);
+  await transactions.update(chosen.id, { categoryId: "gifts", countsInTotals: false, placeRule: "keep" });
+  // Entre sair da fatura aberta e entrar na fechada, a parcela passa um tempo sem vir.
+  await read([{ ...other, day: "2026-02-01" }]);
+  assert.equal((await all()).length, 1);
+  await read([other, fromBank("b", "Loja", 1000, { installment, day: "2026-03-14" })]);
+  const after = (await all()).filter(({ description }) => description === "Loja");
+  assert.deepEqual(
+    after.map(({ id, day, status, categoryId, countsInTotals }) => [
+      id,
+      day,
+      status,
+      categoryId,
+      countsInTotals,
+    ]),
+    [[chosen.id, "2026-03-14", "posted", "gifts", false]],
+  );
+});
+
 test("escolher igual ao que a leitura concluiu continua acompanhando a conclusão", async (context) => {
   const { pool, read, all, transactions } = await setup(context);
   await read([fromBank("1", "Transferência", 100, { purpose: "own_transfer" })]);

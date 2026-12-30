@@ -116,6 +116,7 @@ O adaptador resolve estes casos, e o domínio não fica sabendo deles:
 
 - **Identificador próprio.** O da Pluggy muda quando o banco é reconectado. O nosso `id` não muda, e é nele que categoria e orçamento vão se apoiar.
 - **Mesmo lançamento, mesmo `id`.** A comparação usa o identificador da Pluggy e, no que sobra, dia, valor, sentido, descrição e parcela. O `providerId`, que a documentação recomenda, vem vazio no acesso pessoal. Cada guardado casa uma vez só, porque duas compras iguais no mesmo dia são duas compras.
+- **Pendente que é lançado.** Quando a fatura fecha, a parcela pode voltar com outro identificador e outro dia: a pendente traz o da compra, e a lançada, o da cobrança. Com o mesmo nome, valor e parcela, ela continua a mesma. Compra à vista também, se for lançada em até 3 dias. Na dúvida, entra como nova.
 - **Nada é apagado.** O que some do banco deixa de aparecer e volta se reaparecer. O que é mais antigo que a leitura fica: saiu da janela da Pluggy, e não do banco.
 - **Tudo ou nada.** Cada banco é gravado em uma transação. Falha em um não impede os outros.
 - **Uma por vez.** Uma trava do PostgreSQL impede duas sincronizações juntas, e se solta sozinha se o processo morrer.
