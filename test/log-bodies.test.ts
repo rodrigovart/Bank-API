@@ -55,6 +55,19 @@ test("corpo grande demais para uma linha entra inteiro, em partes", async () => 
   assert.ok(lines.every((line) => Buffer.byteLength(line) <= MAX_LINE_BYTES));
 });
 
+test("o corte entre duas partes não quebra um emoji", async () => {
+  // Os 3 sinais entre um texto e outro mudam a posição dos emojis: algum corte cai no meio de um emoji se a conta for por metades.
+  const months = Array.from({ length: 2 }, () => "😀".repeat(40_000));
+  const { app, lines } = loggedApp(true, { ...fakeReader, months: async () => months });
+  const response = await app.inject({ url: "/v1/months", headers });
+
+  const texts: string[] = bodiesIn(lines).map(({ text }) => text);
+  assert.ok(texts.length > 1);
+  assert.ok(texts.every((text) => text.isWellFormed()));
+  assert.deepEqual(JSON.parse(texts.join("")).responseBody, response.json());
+  assert.ok(lines.every((line) => Buffer.byteLength(line) <= MAX_LINE_BYTES));
+});
+
 test("CPF e campo de chave entram escondidos", async () => {
   const { app, lines } = loggedApp(true);
   const names = ["Pix 123.456.789-09 Fulano", "Pix 12345678909"];
