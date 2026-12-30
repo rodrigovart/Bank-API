@@ -2,7 +2,7 @@ import type pg from "pg";
 import type { Account, Connection, Purpose } from "../../domain/bank.ts";
 import { type Movement, unmarkedBillPayments } from "../../domain/bill-payments.ts";
 import { monthOf } from "../../domain/calendar.ts";
-import { accountLook, billLook, match, transactionLook, vanished } from "../../domain/match.ts";
+import { accountLook, billLook, match, matchTransactions, vanished } from "../../domain/match.ts";
 import type { AccountReading } from "../../domain/read-bank.ts";
 import type { BankWriter } from "../../domain/store.ts";
 import { linkBillPayments } from "./bill-links.ts";
@@ -162,7 +162,7 @@ async function saveTransactions(
     [accountId],
   );
   const stored = rows.map((row) => ({ ...transactionOf(row), accountId, sourceId: row.source_id }));
-  const { items, missing } = match(stored, transactions, transactionLook);
+  const { items, missing } = matchTransactions(stored, transactions);
   const lines = items.map(({ incoming, storedId }) => ({
     id: storedId,
     source_id: incoming.id,
