@@ -14,10 +14,16 @@ test("o nome perde os espaços a mais e mantém o resto", () => {
 });
 
 test("o que não aparece na tela sai do nome", () => {
-  for (const invisible of ["\u200b", "\u200c", "\u200d", "\u2060", "\ufeff", "\u00ad", "\u202e"])
-    assert.equal(cleanName(`${invisible}Lu${invisible}z${invisible}`, 40, "a conta"), "Luz");
-  // Em um emoji, ele junta os desenhos.
-  for (const emoji of ["👩🏽‍💻", "❤️‍🔥"]) assert.equal(cleanName(emoji, 1, "a conta"), emoji);
+  const hidden =
+    "00ad 061c 115f 180e 200b 200c 200d 200e 202e 2060 2800 3164 fe0f feff ffa0 e0001 e0061".split(" ");
+  for (const code of hidden) {
+    const invisible = String.fromCodePoint(Number.parseInt(code, 16));
+    assert.equal(cleanName(`${invisible}Lu${invisible}z${invisible}`, 40, "a conta"), "Luz", code);
+    assert.equal(cleanName(`Gatos🐈${invisible}`, 40, "a conta"), "Gatos🐈", code);
+    assert.throws(() => cleanName(invisible, 40, "a conta"), { reason: "invalid" }, code);
+  }
+  for (const emoji of ["👩🏽‍💻", "❤️‍🔥", "❤️", "1️⃣", "🇧🇷", "🏴󠁧󠁢󠁥󠁮󠁧󠁿"])
+    assert.equal(cleanName(emoji, 1, "a conta"), emoji);
 });
 
 test("nome vazio, invisível, comprido ou com caractere de controle é recusado", () => {

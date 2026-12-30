@@ -8,13 +8,15 @@ const withoutExtraSpaces = (text: string) => text.trim().replace(/\s+/gu, " ");
 export const nameKey = (name: string): string =>
   withoutExtraSpaces(name).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
-/** O que não aparece na tela: com ele, dois nomes iguais para quem lê seriam diferentes. Entre dois emojis, fica. */
-const INVISIBLE =
-  /[\u00ad\u200b\u200c\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]|(?<!\p{Extended_Pictographic}|\p{Emoji_Modifier}|\ufe0f)\u200d/gu;
+/**
+ * O que não aparece na tela: com ele, dois nomes iguais para quem lê seriam diferentes. Dentro de um emoji, fica.
+ * O braille em branco, `\u2800`, o Unicode conta como desenho.
+ */
+const EMOJI_OR_INVISIBLE = /(\p{RGI_Emoji})|[\p{Default_Ignorable_Code_Point}\u2800]/gv;
 
 /** O nome sem espaços sobrando nem caractere invisível. Recusa o vazio, o comprido demais para as listas e o que não dá para ler. */
 export function cleanName(text: string, maxLetters: number, whatFor: string): string {
-  const name = withoutExtraSpaces(text.replace(INVISIBLE, ""));
+  const name = withoutExtraSpaces(text.replace(EMOJI_OR_INVISIBLE, "$1"));
   // Só acento solto também é um nome vazio para quem lê.
   if (!/[\p{L}\p{N}\p{P}\p{S}]/u.test(name)) throw new ChoiceError("invalid", `Dê um nome para ${whatFor}.`);
   if (/\p{Cc}/u.test(name))
