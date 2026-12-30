@@ -41,6 +41,10 @@ Cada camada nasce com o primeiro código que precisa dela. Não peça camada, co
 - Nenhum segredo, endereço de servidor ou dado real no repositório, nem em teste ou exemplo. Ele é público.
 - CPF, saldo, token e corpo de resposta não vão para log. Erro interno não revela detalhe a quem chamou.
 - Só esta API fala com a Pluggy. As chaves e os `itemId` vêm do ambiente e nunca aparecem em log, erro, teste ou resposta.
+- Publicada, a API não atende a internet: só o BFF a chama, e a chave de serviço continua valendo. As chaves da Pluggy ficam só na tarefa que sincroniza.
+- Banco de dados em outra máquina só com o certificado conferido: a partida recusa `DATABASE_URL` com servidor que não seja local e `sslmode` diferente de `verify-full`.
+- O backup sai criptografado com uma chave pública. A privada nunca fica no servidor, no ambiente dele nem no repositório.
+- Restaurar só grava em um banco vazio, e tudo ou nada. Backup e restauração não mostram o conteúdo em log nem em erro.
 - Banco que parou de responder aparece como "reconecte", com o último saldo e a data. Nunca como saldo zero, e nunca apaga o que está guardado.
 - Pagar a fatura e mover dinheiro entre contas próprias não são gastos.
 
