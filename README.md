@@ -32,6 +32,8 @@ curl http://127.0.0.1:3001/health
 | `npm start` | Sobe o servidor |
 | `npm test` | Roda os testes |
 | `npm run sync` | Lê os bancos e guarda. Pode repetir: não duplica |
+| `npm run backup` | Guarda uma cópia criptografada do banco de dados. Ver [docs/hospedagem.md](docs/hospedagem.md) |
+| `npm run restore -- <arquivo> <chave>` | Recupera um backup em um banco vazio |
 | `npm run pluggy:check` | Confere a ligação com a Pluggy. Só lê, e mostra situação e quantidades, sem valores |
 | `npm run check` | Lint, tipos e testes, como no CI |
 | `npm run format` | Formata o código |
@@ -64,6 +66,7 @@ Cada PR passa pelo CI, por uma revisão automática e por um QA, que sobe a Bank
 - [x] Banco de dados
 - [x] Autenticação do Bank-BFF
 - [x] Contas, cartões, faturas e lançamentos
-- [ ] Hospedagem e tarefa diária
+- [x] Backup criptografado e preparação da hospedagem
+- [ ] Publicação e tarefa diária
 - [x] Leitura dos bancos pela Pluggy
 - [x] Sincronização, guardando o que foi lido

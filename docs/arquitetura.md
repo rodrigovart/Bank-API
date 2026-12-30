@@ -68,6 +68,7 @@ src/
   adapters/
     database/        armazenamento no PostgreSQL            (existe)
     pluggy/          cliente e tradução da Pluggy           (existe)
+    backup/          cópia criptografada e restauração      (existe)
 test/
 ```
 
@@ -136,6 +137,7 @@ Pagar a fatura e transferir entre contas próprias saem das somas, senão o mesm
 | PostgreSQL, e não SQLite | Serve em qualquer hospedagem, inclusive nas que não guardam arquivo | Um serviço a mais para rodar |
 | SQL direto com `pg`, e não ORM | Quatro tabelas, e a comparação já é feita no domínio | Traduzir as linhas à mão |
 | Chave única entre BFF e API | Há um cliente só. A sessão do usuário fica no BFF | Trocar a chave exige mudar os dois serviços |
+| Backup em Node, e não `pg_dump` | Mesma imagem, sem outro programa, e a restauração é testada no CI. São poucas tabelas | Tabela nova precisa entrar na lista. O backup falha se ela for esquecida |
 | Dinheiro em centavos inteiros | Número quebrado perde centavo em soma | Converter na borda, uma vez só |
 
 ## Uma integração nova
@@ -147,5 +149,4 @@ Pagar a fatura e transferir entre contas próprias saem das somas, senão o mesm
 
 ## Ainda em aberto
 
-- Hospedagem e cofre de segredos.
-- Quem dispara a sincronização diária.
+- Publicação. O plano, com a sincronização e o backup diários, está em [hospedagem.md](hospedagem.md).

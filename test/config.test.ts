@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { generateKeyPairSync } from "node:crypto";
 import { test } from "node:test";
-import { loadConfig, loadDatabaseUrl, loadPluggyConfig } from "../src/config.ts";
+import { loadBackupConfig, loadConfig, loadDatabaseUrl, loadPluggyConfig } from "../src/config.ts";
 
 const SERVICE_KEY = "chave-falsa-de-teste-com-32-caracteres";
 
@@ -90,4 +91,43 @@ test("exige o endereço do PostgreSQL, sem repetir a senha no erro", () => {
 test("a documentação só liga na própria máquina", () => {
   assert.equal(loadConfig({ SERVICE_KEY, DOCS: "true" }).docs, true);
   assert.throws(() => loadConfig({ SERVICE_KEY, DOCS: "true", HOST: "0.0.0.0" }), /DOCS/);
+});
+
+test("banco de dados em outra máquina exige o certificado conferido", () => {
+  for (const url of [
+    "postgresql://localhost/x",
+    "postgresql://u:p@127.0.0.1:5432/x",
+    "postgresql://[::1]/x",
+    "postgresql:///x",
+    "postgres://qa-db/x",
+    "postgresql://u:p@db.test/x?sslmode=verify-full",
+  ])
+    assert.equal(loadDatabaseUrl({ DATABASE_URL: url }), url);
+  for (const query of ["", "?sslmode=require", "?sslmode=verify-full&sslmode=disable"])
+    for (const host of ["db.test", "localhost.db.test", "192.0.2.1", "[2001:db8::1]"])
+      assert.throws(
+        () => loadDatabaseUrl({ DATABASE_URL: `postgresql://u:senha@${host}/x${query}` }),
+        (error: Error) => error.message.includes("verify-full") && !error.message.includes("senha"),
+      );
+});
+
+test("o backup exige a pasta e uma chave pública forte", () => {
+  const publicKey = (modulusLength: number) =>
+    generateKeyPairSync("rsa", { modulusLength })
+      .publicKey.export({ format: "der", type: "spki" })
+      .toString("base64");
+  const env = { BACKUP_DIR: "/backups", BACKUP_PUBLIC_KEY: publicKey(3072) };
+  assert.equal(loadBackupConfig(env).folder, "/backups");
+  assert.equal(loadBackupConfig(env).publicKey.type, "public");
+  assert.throws(() => loadBackupConfig({ ...env, BACKUP_DIR: "" }), /BACKUP_DIR/);
+  for (const BACKUP_PUBLIC_KEY of ["", "texto", publicKey(2048)])
+    assert.throws(() => loadBackupConfig({ ...env, BACKUP_PUBLIC_KEY }), /BACKUP_PUBLIC_KEY/);
+});
+
+test("o endereço do banco não troca de máquina por um parâmetro", () => {
+  for (const host of ["localhost", "db.test"])
+    assert.throws(
+      () => loadDatabaseUrl({ DATABASE_URL: `postgresql://${host}/x?sslmode=verify-full&host=outro.test` }),
+      /host/,
+    );
 });
