@@ -24,6 +24,7 @@ test("a documentação descreve todas as rotas, e as de dados pedem a chave", as
     "/v1/recurring-bills/{id}/payment",
     "/v1/totals",
     "/v1/transactions",
+    "/v1/transactions/search",
     "/v1/transactions/{id}",
     "/v1/transactions/{id}/choices",
   ]);

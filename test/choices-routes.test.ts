@@ -5,7 +5,7 @@ import { databaseReader } from "../src/adapters/database/reader.ts";
 import { databaseRecurringBills } from "../src/adapters/database/recurring-bills.ts";
 import { databaseTransactionChoices } from "../src/adapters/database/transaction-choices.ts";
 import { buildApp } from "../src/app.ts";
-import { SERVICE_KEY, testApp } from "./support/app.ts";
+import { fakeReader, SERVICE_KEY, testApp } from "./support/app.ts";
 import { testDatabase } from "./support/database.ts";
 
 const ID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
@@ -155,9 +155,29 @@ test("entrada fora do formato é erro de quem chamou, e nunca do servidor", asyn
     "/v1/totals?from=2026-13&to=2026-14",
     "/v1/recurring-bills",
     `/v1/transactions/urn:uuid:${ID}`,
-    "/v1/transactions?from=2026-01-01&to=2026-01-31&text=%20%20",
-    "/v1/transactions?from=2026-01-01&to=2026-01-31&text=a%00",
   ]) {
     assert.equal((await app.inject({ url, headers })).statusCode, 400, url);
   }
+});
+
+test("a busca exige a chave, olha todo o histórico e recusa texto vazio", async () => {
+  const filters: unknown[] = [];
+  const app = testApp({
+    ...fakeReader,
+    transactions: async (...call) => {
+      filters.push(call);
+      return { transactions: [], next: filters.length > 1 ? { day: "2026-01-01", id: ID } : null };
+    },
+  });
+  const search = (payload: object, extra: object = { headers }) =>
+    app.inject({ method: "POST", url: "/v1/transactions/search", payload, ...extra });
+  assert.equal((await search({ text: "pão", limit: 10 }, {})).statusCode, 401);
+  for (const text of ["", "  ", "a\u0000", "x".repeat(101)])
+    assert.equal((await search({ text, limit: 10 })).statusCode, 400);
+  for (const limit of [0, 501]) assert.equal((await search({ text: "pão", limit })).statusCode, 400);
+  assert.deepEqual(filters, []);
+  assert.deepEqual((await search({ text: "pão", limit: 10 })).json(), { transactions: [], hasMore: false });
+  const everything = { from: "0001-01-01", to: "9999-12-31", accountId: null, text: "pão" };
+  assert.deepEqual(filters, [[everything, null, 10]]);
+  assert.equal((await search({ text: "pão", limit: 10 })).json().hasMore, true);
 });
