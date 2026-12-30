@@ -29,7 +29,7 @@ ler service-key bank-api
 for nome in bank-api bank-sincronizar bank-backup; do ler api-database-url $nome; done
 for nome in pluggy-client-id pluggy-client-secret pluggy-item-ids; do ler $nome bank-sincronizar; done
 
-VERSAO=0.3.0
+VERSAO=0.4.0
 IMAGEM_API=$L-docker.pkg.dev/$P/bank/bank-api:$VERSAO
 gcloud builds submit https://github.com/rodrigovart/Bank-API --git-source-revision=v$VERSAO \
   --config=construir.yaml --substitutions=_IMAGEM=$IMAGEM_API
