@@ -1,18 +1,40 @@
 import Fastify, { type FastifyError, type FastifyInstance } from "fastify";
 import type { Config } from "./config.ts";
+import { ChoiceError } from "./domain/choice-error.ts";
+import type { Categories, RecurringBills, TransactionChoices } from "./domain/choices.ts";
 import type { BankReader } from "./domain/store.ts";
 import { requireServiceKey } from "./routes/authentication.ts";
 import { bankRoutes } from "./routes/banks.ts";
+import { categoryRoutes } from "./routes/categories.ts";
 import { docsRoutes } from "./routes/docs.ts";
 import { healthRoutes } from "./routes/health.ts";
+import { recurringBillRoutes } from "./routes/recurring-bills.ts";
+import { transactionRoutes } from "./routes/transactions.ts";
 
-type Dependencies = Pick<Config, "logLevel" | "serviceKey" | "docs"> & { reader: BankReader };
+type Dependencies = Pick<Config, "logLevel" | "serviceKey" | "docs"> & {
+  reader: BankReader;
+  categories: Categories;
+  transactions: TransactionChoices;
+  recurringBills: RecurringBills;
+};
+
+const REFUSALS = { not_found: 404, conflict: 409, invalid: 422 } as const;
 
 /** Monta o servidor sem abrir porta, para os testes usarem o mesmo que vai para produção. */
-export function buildApp({ logLevel, serviceKey, docs, reader }: Dependencies): FastifyInstance {
+export function buildApp({
+  logLevel,
+  serviceKey,
+  docs,
+  reader,
+  categories,
+  transactions,
+  recurringBills,
+}: Dependencies): FastifyInstance {
   const app = Fastify({ logger: { level: logLevel } });
 
   app.setErrorHandler<FastifyError>((error, request, reply) => {
+    if (error instanceof ChoiceError)
+      return reply.code(REFUSALS[error.reason]).send({ error: error.message });
     const status = error.statusCode ?? 500;
     if (status >= 400 && status < 500) {
       return reply.code(status).send({ error: error.message });
@@ -28,6 +50,9 @@ export function buildApp({ logLevel, serviceKey, docs, reader }: Dependencies): 
   app.register(async (protectedApp) => {
     requireServiceKey(protectedApp, serviceKey);
     bankRoutes(protectedApp, reader);
+    categoryRoutes(protectedApp, categories);
+    transactionRoutes(protectedApp, transactions);
+    recurringBillRoutes(protectedApp, recurringBills);
   });
 
   return app;

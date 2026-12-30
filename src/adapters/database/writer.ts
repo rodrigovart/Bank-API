@@ -1,10 +1,13 @@
 import type pg from "pg";
 import type { Account, Connection, Purpose } from "../../domain/bank.ts";
 import { type Movement, unmarkedBillPayments } from "../../domain/bill-payments.ts";
+import { monthOf } from "../../domain/calendar.ts";
 import { accountLook, billLook, match, transactionLook, vanished } from "../../domain/match.ts";
 import type { AccountReading } from "../../domain/read-bank.ts";
 import type { BankWriter } from "../../domain/store.ts";
-import { inTransaction, LOCKS } from "./database.ts";
+import { linkBillPayments } from "./bill-links.ts";
+import { categoryByPlace } from "./category-by-place.ts";
+import { changingChoices, LOCKS } from "./database.ts";
 import {
   type AccountRow,
   accountOf,
@@ -21,20 +24,23 @@ export function databaseWriter(pool: pg.Pool): BankWriter {
     },
 
     async saveReading(connection, readings) {
-      await inTransaction(pool, async (client) => {
+      await changingChoices(pool, async (client) => {
         await upsertBank(client, connection);
         const ids = await saveAccounts(
           client,
           connection.bank,
           readings.map(({ account }) => account),
         );
+        const categoryOf = await categoryByPlace(client);
         for (const [index, reading] of readings.entries()) {
           const accountId = ids[index];
           if (accountId === undefined) throw new Error("Conta gravada sem identificador.");
           await saveBills(client, accountId, reading);
-          await saveTransactions(client, accountId, reading);
+          await saveTransactions(client, accountId, reading, categoryOf);
         }
         await updatePurposes(client);
+        const months = readings.flatMap(({ transactions }) => transactions.map(({ day }) => monthOf(day)));
+        await linkBillPayments(client, months);
         await client.query("UPDATE banks SET synced_at = now() WHERE bank = $1", [connection.bank]);
       });
     },
@@ -147,13 +153,15 @@ async function saveTransactions(
   db: Queryable,
   accountId: string,
   { transactions }: AccountReading,
+  categoryOf: (description: string) => string,
 ): Promise<void> {
   // Os sumidos entram na comparação: se voltarem, até com outro identificador, são os mesmos.
-  const { rows } = await db.query<TransactionRow>(
-    "SELECT * FROM transactions WHERE account_id = $1 ORDER BY removed_at NULLS FIRST, id",
+  // O que a pessoa lançou à mão não veio do banco, e não some por faltar na leitura.
+  const { rows } = await db.query<TransactionRow & { source_id: string }>(
+    "SELECT * FROM transactions WHERE account_id = $1 AND source_id IS NOT NULL ORDER BY removed_at NULLS FIRST, id",
     [accountId],
   );
-  const stored = rows.map((row) => ({ ...transactionOf(row), sourceId: row.source_id }));
+  const stored = rows.map((row) => ({ ...transactionOf(row), accountId, sourceId: row.source_id }));
   const { items, missing } = match(stored, transactions, transactionLook);
   const lines = items.map(({ incoming, storedId }) => ({
     id: storedId,
@@ -169,16 +177,18 @@ async function saveTransactions(
     installment_total: incoming.installment?.total ?? null,
     bill_source_id: incoming.billId,
     bill_month: incoming.billMonth,
+    category_id: categoryOf(incoming.description),
   }));
+  // O `category_id` só vale para o lançamento novo: o que a pessoa escolheu depois fica.
   await db.query(
     `INSERT INTO transactions (id, source_id, account_id, day, description, amount_cents, currency, direction, status,
-       installment_number, installment_total, bill_id, bill_month, source_purpose)
+       installment_number, installment_total, bill_id, bill_month, source_purpose, category_id)
      SELECT coalesce(line.id, gen_random_uuid()), line.source_id, $1, day, description, amount_cents, line.currency,
-       direction, status, installment_number, installment_total, bills.id, bill_month, source_purpose
+       direction, status, installment_number, installment_total, bills.id, bill_month, source_purpose, category_id
      FROM jsonb_to_recordset($2::jsonb) AS line (id uuid, source_id text, day date, description text,
        amount_cents bigint, currency text, direction text, status text, installment_number integer,
        installment_total integer, bill_source_id text, bill_month text,
-       source_purpose text)
+       source_purpose text, category_id text)
      LEFT JOIN bills ON bills.account_id = $1 AND bills.source_id = line.bill_source_id
      ON CONFLICT (id) DO UPDATE SET source_id = excluded.source_id, day = excluded.day,
        description = excluded.description, amount_cents = excluded.amount_cents, currency = excluded.currency,
@@ -198,6 +208,7 @@ async function updatePurposes(db: Queryable): Promise<void> {
   const { rows } = await db.query<TransactionRow & { source_purpose: Purpose; is_card: boolean }>(
     `SELECT transactions.*, kind = 'credit_card' AS is_card
      FROM transactions JOIN accounts ON accounts.id = account_id WHERE transactions.removed_at IS NULL
+       AND transactions.source_id IS NOT NULL
      ORDER BY day, transactions.id`,
   );
   const movements: Movement[] = rows.map((row) => ({
@@ -208,7 +219,7 @@ async function updatePurposes(db: Queryable): Promise<void> {
   await db.query(
     `UPDATE transactions SET purpose = concluded.purpose
      FROM (SELECT id, CASE WHEN id = ANY($1::uuid[]) THEN 'card_bill' ELSE source_purpose END AS purpose
-           FROM transactions) AS concluded
+           FROM transactions WHERE source_id IS NOT NULL) AS concluded
      WHERE concluded.id = transactions.id AND concluded.purpose <> transactions.purpose`,
     [[...unmarkedBillPayments(movements)]],
   );

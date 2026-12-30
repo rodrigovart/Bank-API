@@ -1,11 +1,16 @@
 import type { FastifyInstance } from "fastify";
 import type { BankReader, TransactionCursor } from "../domain/store.ts";
-import { banksResponse, billsResponse, failures, protectedRoute, transactionsResponse } from "./schemas.ts";
+import { body, day, month, uuid } from "./inputs.ts";
+import {
+  banksResponse,
+  billsResponse,
+  failures,
+  protectedRoute,
+  totalsResponse,
+  transactionsResponse,
+} from "./schemas.ts";
 
 const MAX_PAGE = 500;
-const uuid = { type: "string", format: "uuid" } as const;
-/** `date` aceita o ano 0000, que o PostgreSQL não tem. */
-const day = { type: "string", format: "date", pattern: "^(?!0000)" } as const;
 
 type TransactionQuery = { from: string; to: string; accountId?: string; after?: string; limit: number };
 
@@ -52,6 +57,19 @@ export function bankRoutes(app: FastifyInstance, reader: BankReader): void {
       const { transactions, next } = await reader.transactions({ from, to, accountId }, after, limit);
       return { transactions, next: next && `${next.day}_${next.id}` };
     },
+  );
+
+  app.get<{ Querystring: { from: string; to: string } }>(
+    "/v1/totals",
+    {
+      schema: {
+        ...protectedRoute,
+        summary: "Somas por mês, com o primeiro e o último incluídos",
+        querystring: body({ from: month, to: month }),
+        response: { 200: totalsResponse, 400: failures[400], 401: failures[401] },
+      },
+    },
+    async ({ query }) => ({ totals: await reader.totals(query.from, query.to) }),
   );
 
   app.get<{ Params: { cardId: string } }>(

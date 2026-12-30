@@ -35,8 +35,15 @@ test("erro de quem chamou mantém o status", async () => {
 const authorization = `Bearer ${SERVICE_KEY}`;
 const ID = "11111111-2222-4333-8444-555555555555";
 const DATA_ROUTES = ["/v1/banks", "/v1/transactions?from=2026-01-01&to=2026-01-31", `/v1/cards/${ID}/bills`];
+const OTHER_READS = [
+  "/v1/totals?from=2026-01&to=2026-12",
+  "/v1/categories",
+  "/v1/place-rules",
+  "/v1/recurring-bills?month=2026-01",
+  "/v1/recurring-bills/suggestion",
+];
 
-for (const url of DATA_ROUTES) {
+for (const url of [...DATA_ROUTES, ...OTHER_READS]) {
   test(`${url} exige a chave do serviço`, async () => {
     for (const header of [undefined, "", SERVICE_KEY, "Bearer errada", `${authorization}x`]) {
       const headers = header === undefined ? {} : { authorization: header };
@@ -69,6 +76,8 @@ for (const query of [
   "?from=2026-02-31&to=2026-03-01",
   "?from=2026-01-01&to=2026-01-31&limit=501",
   "?from=2026-01-01&to=2026-01-31&accountId=1",
+  // O PostgreSQL recusa este prefixo, e a resposta seria um erro nosso.
+  `?from=2026-01-01&to=2026-01-31&accountId=urn:uuid:${ID}`,
   "?from=2026-01-01&to=2026-01-31&after=x",
   `?from=2026-01-01&to=2026-01-31&after=2026-02-31_${ID}`,
   // O PostgreSQL não tem o ano 0, e a consulta falharia.
@@ -121,6 +130,10 @@ test("a resposta leva todos os campos do contrato e nenhum além dele", async ()
     status: "posted" as const,
     purpose: "regular" as const,
     billId: null,
+    categoryId: "rent",
+    countsInTotals: false,
+    recurringBillId: null,
+    isManual: false,
   };
   const transactions = [
     { id: "1", ...common, ...kinds, installment: null, billMonth: null },
@@ -136,6 +149,7 @@ test("a resposta leva todos os campos do contrato e nenhum além dele", async ()
   };
   const extra = { taxNumber: "111.111.111-11" };
   const app = testApp({
+    ...fakeReader,
     banks: async () => [{ ...bank, ...extra, accounts: [{ ...account, ...extra }, card] }],
     transactions: async () => ({
       transactions: transactions.map((item) => ({ ...item, ...extra })),

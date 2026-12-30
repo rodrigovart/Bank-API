@@ -1,4 +1,5 @@
 import { BankSourceError } from "../../domain/bank.ts";
+import { dayIn } from "../../domain/calendar.ts";
 
 const invalid = (field: string) =>
   new BankSourceError("invalid_response", `A Pluggy devolveu o campo "${field}" fora do formato esperado.`);
@@ -67,18 +68,11 @@ export function toCents(value: number, field: string): number {
   return cents === 0 ? 0 : cents;
 }
 
-const brasiliaDay = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "America/Sao_Paulo",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-
 /** Dia, em Brasília, de um instante que chega em UTC. Compra às 23h de Brasília já é o dia seguinte em UTC. */
 export function dayOfInstant(value: string, field: string): string {
   const instant = new Date(value);
   if (Number.isNaN(instant.getTime())) throw invalid(field);
-  return brasiliaDay.format(instant);
+  return dayIn(instant);
 }
 
 /** Dia sem hora, que a Pluggy manda como meia-noite em UTC. Converter o fuso o levaria para a véspera. */
