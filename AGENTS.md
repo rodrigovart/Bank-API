@@ -39,7 +39,9 @@ Cada camada nasce com o primeiro código que precisa dela. Não peça camada, co
 - Toda rota exige autenticação, menos `/health` e a página de documentação, `/docs`. Ela não mostra dado nenhum, vem desligada, só liga com `HOST` local e só responde a nome local. Quem publica não a liga: um proxy na mesma máquina a exporia.
 - O que vem de fora é `unknown` até ser validado: corpo, query, ambiente e resposta de outro serviço.
 - Nenhum segredo, endereço de servidor ou dado real no repositório, nem em teste ou exemplo. Ele é público.
-- CPF, saldo, token e corpo de resposta não vão para log. Erro interno não revela detalhe a quem chamou.
+- Corpo de chamada e de resposta só vai para log com `LOG_BODIES=true`, que vem desligado. Ligado, o log guarda saldo e lançamento: é uma escolha do dono dos dados, para o ambiente dele. Fora desse registro, saldo e lançamento não vão para log.
+- `SERVICE_KEY`, chave da Pluggy, `itemId`, `authorization`, qualquer outro token e CPF não vão para log em nenhum caso. São duas travas: só o bloco de rotas de dados tem o corpo registrado, e quem registra esconde, antes de gravar, campo de chave e CPF, com ou sem pontuação, em todo texto do corpo. Corpo trocado com a Pluggy nunca é registrado.
+- Erro interno não revela detalhe a quem chamou.
 - Só esta API fala com a Pluggy. As chaves e os `itemId` vêm do ambiente e nunca aparecem em log, erro, teste ou resposta.
 - Publicada, a API não atende a internet: só o BFF a chama, e a chave de serviço continua valendo. As chaves da Pluggy ficam só na tarefa que sincroniza.
 - Banco de dados em outra máquina só com o certificado conferido: a partida recusa `DATABASE_URL` com servidor que não seja local e `sslmode` diferente de `verify-full`.
