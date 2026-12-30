@@ -100,6 +100,11 @@ export const transactionsResponse = about(
   "Uma página, do mais novo ao mais antigo.",
 );
 
+export const monthsResponse = about(
+  object({ months: list(text) }),
+  "Em `AAAA-MM`, do mais novo ao mais antigo.",
+);
+
 export const billsResponse = about(
   object({
     bills: list(

@@ -11,7 +11,13 @@ export type StoredBank = Connection & {
   accounts: StoredAccount[];
 };
 
-export type TransactionFilter = { from: Day; to: Day; accountId: string | null };
+export type TransactionFilter = {
+  from: Day;
+  to: Day;
+  accountId: string | null;
+  /** Procura no nome do lançamento e no da categoria do gasto, sem ligar para acento nem maiúscula. */
+  text?: string | undefined;
+};
 /** Posição do último lançamento recebido. */
 export type TransactionCursor = { day: Day; id: string };
 export type TransactionPage = { transactions: StoredTransaction[]; next: TransactionCursor | null };
@@ -35,6 +41,8 @@ export interface BankReader {
     after: TransactionCursor | null,
     limit: number,
   ): Promise<TransactionPage>;
+  /** Os que têm lançamento, do mais novo ao mais antigo. */
+  months(): Promise<Month[]>;
   /** As somas de cada mês, com os dois incluídos. */
   totals(from: Month, to: Month): Promise<MonthTotal[]>;
   /** `null` quando o cartão não existe. */

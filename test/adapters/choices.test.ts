@@ -268,6 +268,29 @@ test("as somas separam o que a tela agrupa e deixam de fora o que não conta", a
   ]);
 });
 
+test("a busca ignora acento, maiúscula e espaço, e também acha pela categoria", async (context) => {
+  const { reader, read, transactions, entry } = await setup(context);
+  assert.deepEqual(await reader.months(), []);
+  await read([
+    fromBank("1", "PADARIA  SÃO JOÃO", 100, { day: "2024-02-29" }),
+    fromBank("2", "100% Suco", 100),
+    fromBank("3", "Fatura", 100, { purpose: "card_bill" }),
+  ]);
+  await transactions.add(entry({ description: "Feira" }));
+  await transactions.add(entry({ description: "Salário", direction: "in" }));
+  const search = async (text: string) => {
+    const filter = { from: "0001-01-01", to: "9999-12-31", accountId: null, text };
+    return (await reader.transactions(filter, null, 10)).transactions.map(({ description }) => description);
+  };
+  assert.deepEqual(await search(" padaria sao "), ["PADARIA  SÃO JOÃO"]);
+  assert.deepEqual(await search("0%"), ["100% Suco"]);
+  assert.deepEqual(await search("_"), []);
+  assert.deepEqual(await search("MERCADO"), ["Feira"]);
+  // Fatura paga e entrada não têm categoria na tela.
+  assert.deepEqual((await search("eventuais")).sort(), ["100% Suco", "PADARIA  SÃO JOÃO"]);
+  assert.deepEqual(await reader.months(), ["2026-03", "2024-02"]);
+});
+
 // Contas fixas
 
 test("marcar como paga lança o gasto uma vez, e desmarcar o apaga", async (context) => {

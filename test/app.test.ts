@@ -37,6 +37,7 @@ const ID = "11111111-2222-4333-8444-555555555555";
 const DATA_ROUTES = ["/v1/banks", "/v1/transactions?from=2026-01-01&to=2026-01-31", `/v1/cards/${ID}/bills`];
 const OTHER_READS = [
   "/v1/totals?from=2026-01&to=2026-12",
+  "/v1/months",
   "/v1/categories",
   "/v1/place-rules",
   "/v1/recurring-bills?month=2026-01",

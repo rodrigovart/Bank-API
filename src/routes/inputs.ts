@@ -20,6 +20,13 @@ export const accountId = { ...uuid, type: ["string", "null"] } as const;
 export const cents = { type: "integer", minimum: 1, maximum: MAX_CENTS } as const;
 /** O tamanho de verdade é conferido no domínio, que conta letras e responde com uma frase. */
 export const name = { type: "string", maxLength: 500 } as const;
+/** Precisa ter algo além de espaço. O caractere nulo, o PostgreSQL recusa. */
+export const searchText = {
+  type: "string",
+  maxLength: 100,
+  pattern: "^[^\\u0000]*[^\\s\\u0000][^\\u0000]*$",
+  description: "Procura no nome do lançamento e no da categoria do gasto.",
+} as const;
 export const flag = { type: "boolean" } as const;
 
 /** Todo campo é obrigatório: um esquecido não pode virar um valor padrão sem ninguém ver. */

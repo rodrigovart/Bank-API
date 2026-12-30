@@ -155,6 +155,8 @@ test("entrada fora do formato é erro de quem chamou, e nunca do servidor", asyn
     "/v1/totals?from=2026-13&to=2026-14",
     "/v1/recurring-bills",
     `/v1/transactions/urn:uuid:${ID}`,
+    "/v1/transactions?from=2026-01-01&to=2026-01-31&text=%20%20",
+    "/v1/transactions?from=2026-01-01&to=2026-01-31&text=a%00",
   ]) {
     assert.equal((await app.inject({ url, headers })).statusCode, 400, url);
   }
