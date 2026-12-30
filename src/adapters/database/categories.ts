@@ -3,7 +3,7 @@ import { ChoiceError } from "../../domain/choice-error.ts";
 import { type Categories, type Category, OTHER_CATEGORY, validCategory } from "../../domain/choices.ts";
 import { nameKey } from "../../domain/names.ts";
 import { changingChoices } from "./database.ts";
-import { requireCategory } from "./references.ts";
+import { requireCategory, wasAlreadyAdded } from "./references.ts";
 
 type Queryable = Pick<pg.PoolClient, "query">;
 
@@ -22,9 +22,8 @@ export function databaseCategories(pool: pg.Pool): Categories {
     async add(category) {
       const { id, name, symbol, monthlyLimitCents } = validCategory(category);
       await changingChoices(pool, async (db) => {
-        const { rowCount } = await db.query("SELECT 1 FROM categories WHERE id = $1", [id]);
-        // O mesmo pedido outra vez, porque a resposta do primeiro se perdeu.
-        if (rowCount !== 0) return;
+        const fields = { name, symbol, monthly_limit_cents: monthlyLimitCents };
+        if (await wasAlreadyAdded(db, "categories", id, fields)) return;
         await requireFreeName(db, id, name);
         await db.query(
           `INSERT INTO categories (id, name, key, symbol, monthly_limit_cents, position)

@@ -132,7 +132,7 @@ A API guarda também o que não vem dos bancos: categorias, contas fixas, "usar 
 
 - **A leitura dos bancos não toca nas escolhas.** Ela corrige valor, dia e descrição. A categoria só é definida quando o lançamento entra pela primeira vez: pela regra do lugar, depois pela conta fixa de mesmo nome e, sem nenhuma, "Despesas eventuais".
 - **Uma gravação por vez.** Toda gravação que olha as escolhas pega a mesma trava, inclusive a leitura dos bancos. Entre conferir e gravar nada muda. Há uma pessoa só, e a espera é curta.
-- **Repetir não duplica.** O `id` vem de quem cria. Se a resposta se perde, o mesmo pedido pode ir de novo.
+- **Repetir não duplica.** O `id` vem de quem cria. Se a resposta se perde, o mesmo pedido pode ir de novo. Com outros dados, a resposta é 409: dizer que salvou esconderia o valor antigo.
 - **O lançamento do banco vale mais que o do app.** "Paguei" usa o gasto que já existe ou, sem ele, lança um. Quando o do banco chega, o do app some, senão o gasto contaria duas vezes.
 - **O nome igual marca a conta fixa sozinho.** Sem o nome, só um gasto comum de mesmo valor, moeda e conta serve de pagamento.
 

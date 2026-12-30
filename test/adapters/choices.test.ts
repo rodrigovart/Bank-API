@@ -291,6 +291,32 @@ test("a busca ignora acento, maiúscula e espaço, e também acha pela categoria
   assert.deepEqual(await reader.months(), ["2026-03", "2024-02"]);
 });
 
+test("repetir com outros dados avisa, em vez de dizer que salvou", async (context) => {
+  const { categories, transactions, bills, bill, entry, all, read } = await setup(context);
+  const pets = { id: randomUUID(), name: "Bichos", symbol: "pets", monthlyLimitCents: null };
+  const market = entry();
+  const rent = bill();
+  await categories.add(pets);
+  await transactions.add(market);
+  await bills.add(rent);
+  await assert.rejects(categories.add({ ...pets, monthlyLimitCents: 5 }), refused("conflict"));
+  await assert.rejects(bills.add({ ...rent, amountCents: 1 }), refused("conflict"));
+  for (const fields of [{ amountCents: 5400 }, { day: "2026-03-13" }, { categoryId: "gifts" }]) {
+    await assert.rejects(transactions.add({ ...market, ...fields }), refused("conflict"));
+  }
+  assert.deepEqual(
+    (await all()).map(({ amountCents }) => amountCents),
+    [4500],
+  );
+
+  // O mesmo pedido continua dando certo, mesmo quando o pagamento já mudou o valor de uma conta que varia.
+  await read([fromBank("1", "Luz", 18700)]);
+  const power = bill({ name: "Luz", amountCents: 15000, amountVaries: true });
+  await bills.add(power);
+  assert.equal((await bills.ofMonth(MONTH)).find(({ id }) => id === power.id)?.amountCents, 18700);
+  await bills.add(power);
+});
+
 // Contas fixas
 
 test("marcar como paga lança o gasto uma vez, e desmarcar o apaga", async (context) => {

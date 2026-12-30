@@ -6,7 +6,7 @@ import { nameKey } from "../../domain/names.ts";
 import { linkBillPayments } from "./bill-links.ts";
 import { changingChoices } from "./database.ts";
 import { insertBillIfNew } from "./recurring-bills.ts";
-import { openAccount, requireCategory } from "./references.ts";
+import { openAccount, requireCategory, wasAlreadyAdded } from "./references.ts";
 import { STORED_COLUMNS, type StoredTransactionRow, storedTransactionOf } from "./rows.ts";
 
 type Queryable = Pick<pg.PoolClient, "query">;
@@ -28,9 +28,15 @@ export function databaseTransactionChoices(pool: pg.Pool, now = () => new Date()
       const entry = validTransaction(transaction, today);
       const { id, description, amountCents, direction, categoryId, accountId, day } = entry;
       await changingChoices(pool, async (db) => {
-        const { rowCount } = await db.query("SELECT 1 FROM transactions WHERE id = $1", [id]);
-        // O mesmo pedido outra vez, porque a resposta do primeiro se perdeu.
-        if (rowCount !== 0) return;
+        const fields = {
+          description,
+          amount_cents: amountCents,
+          direction,
+          category_id: categoryId,
+          account_id: accountId,
+          day,
+        };
+        if (await wasAlreadyAdded(db, "transactions", id, fields)) return;
         await requireCategory(db, categoryId);
         const { isCard, currency } = await openAccount(db, accountId);
         if (isCard && direction === "in") {
