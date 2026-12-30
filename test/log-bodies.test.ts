@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { MAX_BODY_BYTES } from "../src/routes/log-bodies.ts";
+import { MAX_LINE_BYTES } from "../src/routes/log-bodies.ts";
 import { fakeReader, loggedApp, SERVICE_KEY } from "./support/app.ts";
 
 const headers = { authorization: `Bearer ${SERVICE_KEY}` };
@@ -40,16 +40,19 @@ test("a chave do serviço nunca vai para o log", async () => {
   for (const secret of [SERVICE_KEY, "chave-errada"]) assert.ok(!lines.join("").includes(secret));
 });
 
-test("resposta grande demais para um registro entra cortada", async () => {
+test("corpo grande demais para uma linha entra inteiro, em partes", async () => {
   const months = Array.from({ length: 30_000 }, () => "2026-01");
   const { app, lines } = loggedApp(true, { ...fakeReader, months: async () => months });
   const response = await app.inject({ url: "/v1/months", headers });
 
-  assert.ok(Buffer.byteLength(response.payload) > MAX_BODY_BYTES);
-  const [entry] = bodiesIn(lines);
-  assert.equal(entry.responseBody.cutFromBytes, Buffer.byteLength(response.payload));
-  assert.ok(response.payload.startsWith(entry.responseBody.start));
-  assert.ok(lines.every((line) => Buffer.byteLength(line) < 256_000));
+  const parts = bodiesIn(lines);
+  assert.ok(parts.length > 1);
+  assert.deepEqual(
+    parts.map(({ part, parts: total, status }) => [part, total, status]),
+    parts.map((_, i) => [i + 1, parts.length, 200]),
+  );
+  assert.deepEqual(JSON.parse(parts.map(({ text }) => text).join("")).responseBody, response.json());
+  assert.ok(lines.every((line) => Buffer.byteLength(line) <= MAX_LINE_BYTES));
 });
 
 test("CPF e campo de chave entram escondidos", async () => {
