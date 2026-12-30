@@ -3,7 +3,7 @@ import pg from "pg";
 
 const MIGRATIONS = new URL("./migrations/", import.meta.url);
 /** Números quaisquer, só diferentes entre si: identificam cada trava no PostgreSQL. */
-export const LOCKS = { migration: 7201, sync: 7202 } as const;
+export const LOCKS = { migration: 7201, sync: 7202, choices: 7203 } as const;
 
 const { builtins } = pg.types;
 const parsers: Record<number, (value: string) => unknown> = {
@@ -55,6 +55,20 @@ export async function inTransaction<T>(
   } finally {
     client.release(broken);
   }
+}
+
+/**
+ * Toda gravação que olha as escolhas da pessoa entra aqui, inclusive a leitura dos bancos: uma por vez.
+ * Assim, entre conferir e gravar nada muda, e um toque duplo grava uma vez só.
+ */
+export async function changingChoices<T>(
+  pool: pg.Pool,
+  work: (client: pg.PoolClient) => Promise<T>,
+): Promise<T> {
+  return inTransaction(pool, async (client) => {
+    await client.query("SELECT pg_advisory_xact_lock($1)", [LOCKS.choices]);
+    return work(client);
+  });
 }
 
 /** Aplica, em ordem, os arquivos que ainda não rodaram. Dois processos ao mesmo tempo esperam um pelo outro. */

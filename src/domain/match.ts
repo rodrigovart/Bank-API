@@ -1,4 +1,6 @@
 import type { Account, Bill, Transaction } from "./bank.ts";
+import { daysBetween } from "./calendar.ts";
+import { nameKey } from "./names.ts";
 
 /** O que já está guardado: o `id` é nosso e não muda. O `sourceId` é o do fornecedor, que muda ao reconectar. */
 export type Stored<T> = T & { sourceId: string };
@@ -46,6 +48,49 @@ export const transactionLook = (transaction: Transaction) => {
   const { day, amountCents, currency, direction, description, installment } = transaction;
   return JSON.stringify([day, amountCents, currency, direction, description, installment]);
 };
+
+/** Uma compra à vista é lançada em poucos dias. */
+const LONGEST_SETTLING_DAYS = 3;
+
+/**
+ * Como `match`, e reconhece também o pendente que foi lançado com outro identificador e outra data.
+ *
+ * Acontece quando a fatura fecha: a parcela pendente traz o dia da compra, e a lançada, o da cobrança. Sem isto, ela
+ * entraria como nova, e a categoria que a pessoa escolheu ficaria na antiga. Na dúvida, entra como nova.
+ */
+export function matchTransactions(
+  stored: Stored<Transaction>[],
+  incoming: Transaction[],
+): Matched<Transaction> {
+  const { items, missing } = match(stored, incoming, transactionLook);
+  const pending = Map.groupBy(
+    missing.filter(({ status }) => status === "pending"),
+    settledLook,
+  );
+  const pairs = items
+    .filter((item) => item.storedId === null && item.incoming.status === "posted")
+    .flatMap((item) =>
+      (pending.get(settledLook(item.incoming)) ?? []).map((from) => ({
+        item,
+        from,
+        gap: daysBetween(from.day, item.incoming.day),
+      })),
+    )
+    // Uma parcela já se distingue das outras pelo número.
+    .filter(({ from, gap }) => from.installment !== null || gap <= LONGEST_SETTLING_DAYS)
+    .sort((a, b) => a.gap - b.gap);
+
+  const settled = new Set<Stored<Transaction>>();
+  for (const { item, from } of pairs) {
+    if (item.storedId !== null || settled.has(from)) continue;
+    item.storedId = from.id;
+    settled.add(from);
+  }
+  return { items, missing: missing.filter((item) => !settled.has(item)) };
+}
+
+const settledLook = ({ description, amountCents, currency, direction, installment }: Transaction) =>
+  JSON.stringify([nameKey(description), amountCents, currency, direction, installment]);
 
 /**
  * Dos lançamentos que não vieram, quais sumiram do banco.

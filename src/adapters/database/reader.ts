@@ -1,13 +1,17 @@
 import type pg from "pg";
-import type { Connection } from "../../domain/bank.ts";
-import type { BankReader } from "../../domain/store.ts";
+import type { Connection, Month } from "../../domain/bank.ts";
+import { nameKey } from "../../domain/names.ts";
+import type { BankReader, MonthTotal } from "../../domain/store.ts";
 import {
   type AccountRow,
   accountOf,
   type BillRow,
   billOf,
-  type TransactionRow,
-  transactionOf,
+  COUNTS_IN_TOTALS,
+  nameKeyOf,
+  STORED_COLUMNS,
+  type StoredTransactionRow,
+  storedTransactionOf,
 } from "./rows.ts";
 
 type BankRow = {
@@ -40,18 +44,51 @@ export function databaseReader(pool: pg.Pool): BankReader {
       }));
     },
 
-    async transactions({ from, to, accountId }, after, limit) {
+    async transactions({ from, to, accountId, text }, after, limit) {
       // Um a mais diz se existe próxima página sem contar tudo.
-      const { rows } = await pool.query<TransactionRow>(
-        `SELECT * FROM transactions
+      const { rows } = await pool.query<StoredTransactionRow>(
+        `SELECT ${STORED_COLUMNS} FROM transactions
          WHERE removed_at IS NULL AND day BETWEEN $1 AND $2 AND ($3::uuid IS NULL OR account_id = $3)
            AND ($4::date IS NULL OR (day, id) < ($4::date, $5::uuid))
+           AND ($7::text IS NULL OR strpos(${nameKeyOf("description")}, $7) > 0 OR (
+             direction = 'out' AND ${COUNTS_IN_TOTALS}
+             AND category_id IN (SELECT id FROM categories WHERE strpos(key, $7) > 0)
+           ))
          ORDER BY day DESC, id DESC LIMIT $6`,
-        [from, to, accountId, after?.day ?? null, after?.id ?? null, limit + 1],
+        [
+          from,
+          to,
+          accountId,
+          after?.day ?? null,
+          after?.id ?? null,
+          limit + 1,
+          text === undefined ? null : nameKey(text),
+        ],
       );
-      const transactions = rows.slice(0, limit).map(transactionOf);
+      const transactions = rows.slice(0, limit).map(storedTransactionOf);
       const last = transactions.at(-1);
       return { transactions, next: rows.length > limit && last ? { day: last.day, id: last.id } : null };
+    },
+
+    async months() {
+      const { rows } = await pool.query<{ month: Month }>(
+        `SELECT DISTINCT to_char(day, 'YYYY-MM') AS month FROM transactions
+         WHERE removed_at IS NULL ORDER BY month DESC`,
+      );
+      return rows.map(({ month }) => month);
+    },
+
+    async totals(from, to) {
+      const { rows } = await pool.query<MonthTotal>(
+        `SELECT to_char(day, 'YYYY-MM') AS month, direction, currency, category_id AS "categoryId",
+           account_id AS "accountId", sum(amount_cents)::bigint AS "amountCents"
+         FROM transactions
+         WHERE removed_at IS NULL AND ${COUNTS_IN_TOTALS}
+           AND day >= ($1 || '-01')::date AND day < ($2 || '-01')::date + interval '1 month'
+         GROUP BY 1, 2, 3, 4, 5 ORDER BY 1, 2, 3, 4, 5`,
+        [from, to],
+      );
+      return rows;
     },
 
     async bills(cardId) {

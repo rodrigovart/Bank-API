@@ -1,13 +1,27 @@
 import type { FastifyInstance } from "fastify";
 import type { BankReader, TransactionCursor } from "../domain/store.ts";
-import { banksResponse, billsResponse, failures, protectedRoute, transactionsResponse } from "./schemas.ts";
+import { body, day, month, searchText, uuid } from "./inputs.ts";
+import {
+  banksResponse,
+  billsResponse,
+  failures,
+  monthsResponse,
+  protectedRoute,
+  searchResponse,
+  totalsResponse,
+  transactionsResponse,
+} from "./schemas.ts";
 
 const MAX_PAGE = 500;
-const uuid = { type: "string", format: "uuid" } as const;
-/** `date` aceita o ano 0000, que o PostgreSQL não tem. */
-const day = { type: "string", format: "date", pattern: "^(?!0000)" } as const;
+const pageSize = { type: "integer", minimum: 1, maximum: MAX_PAGE } as const;
 
-type TransactionQuery = { from: string; to: string; accountId?: string; after?: string; limit: number };
+type TransactionQuery = {
+  from: string;
+  to: string;
+  accountId?: string;
+  after?: string;
+  limit: number;
+};
 
 export function bankRoutes(app: FastifyInstance, reader: BankReader): void {
   app.get(
@@ -39,7 +53,7 @@ export function bankRoutes(app: FastifyInstance, reader: BankReader): void {
             to: day,
             accountId: uuid,
             after: { type: "string", maxLength: 100, description: "O `next` da página anterior." },
-            limit: { type: "integer", minimum: 1, maximum: MAX_PAGE, default: MAX_PAGE },
+            limit: { ...pageSize, default: MAX_PAGE },
           },
         },
       },
@@ -52,6 +66,50 @@ export function bankRoutes(app: FastifyInstance, reader: BankReader): void {
       const { transactions, next } = await reader.transactions({ from, to, accountId }, after, limit);
       return { transactions, next: next && `${next.day}_${next.id}` };
     },
+  );
+
+  app.post<{ Body: { text: string; limit: number } }>(
+    "/v1/transactions/search",
+    {
+      schema: {
+        ...protectedRoute,
+        // O que a pessoa procura diz muito sobre ela, e o endereço de uma chamada fica nos logs.
+        summary: "Procura em todo o histórico. Só lê: é `POST` para o texto não ir no endereço",
+        body: body({ text: searchText, limit: pageSize }),
+        response: { 200: searchResponse, 400: failures[400], 401: failures[401] },
+      },
+    },
+    async (request) => {
+      const { text, limit } = request.body;
+      const everything = { from: "0001-01-01", to: "9999-12-31", accountId: null, text };
+      const { transactions, next } = await reader.transactions(everything, null, limit);
+      return { transactions, hasMore: next !== null };
+    },
+  );
+
+  app.get(
+    "/v1/months",
+    {
+      schema: {
+        ...protectedRoute,
+        summary: "Meses com lançamento",
+        response: { 200: monthsResponse, 401: failures[401] },
+      },
+    },
+    async () => ({ months: await reader.months() }),
+  );
+
+  app.get<{ Querystring: { from: string; to: string } }>(
+    "/v1/totals",
+    {
+      schema: {
+        ...protectedRoute,
+        summary: "Somas por mês, com o primeiro e o último incluídos",
+        querystring: body({ from: month, to: month }),
+        response: { 200: totalsResponse, 400: failures[400], 401: failures[401] },
+      },
+    },
+    async ({ query }) => ({ totals: await reader.totals(query.from, query.to) }),
   );
 
   app.get<{ Params: { cardId: string } }>(

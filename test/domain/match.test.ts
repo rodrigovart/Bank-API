@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Transaction } from "../../src/domain/bank.ts";
-import { match, transactionLook, vanished } from "../../src/domain/match.ts";
+import { match, matchTransactions, transactionLook, vanished } from "../../src/domain/match.ts";
 
 const item = (id: string, fields: Partial<Transaction> = {}): Transaction => ({
   id,
@@ -66,4 +66,61 @@ test("só some o que está dentro do período lido", () => {
     ["sumiu"],
   );
   assert.deepEqual(vanished(missing, []), []);
+});
+
+const second = { installment: { number: 2, total: 3 } };
+const pending = { status: "pending" as const };
+
+test("parcela lançada com outro identificador e a data da cobrança é a mesma que estava pendente", () => {
+  const result = matchTransactions(
+    [
+      stored("1", "x", { ...pending, ...second }),
+      stored("2", "y", { ...pending, installment: { number: 3, total: 3 } }),
+    ],
+    [item("n", { ...second, day: "2026-02-27", description: "LOJA  X" })],
+  );
+  assert.deepEqual(ids(result), ["1"]);
+  assert.deepEqual(
+    result.missing.map(({ id }) => id),
+    ["2"],
+  );
+});
+
+test("compra à vista só é a mesma se for lançada poucos dias depois", () => {
+  const before = () => [stored("1", "x", pending)];
+  assert.deepEqual(ids(matchTransactions(before(), [item("n", { day: "2026-01-13" })])), ["1"]);
+  assert.deepEqual(ids(matchTransactions(before(), [item("n", { day: "2026-01-14" })])), [null]);
+});
+
+test("na dúvida, a compra lançada entra como nova", () => {
+  const others: Partial<Transaction>[] = [
+    { amountCents: 1001 },
+    { description: "Loja Y" },
+    { currency: "USD" },
+    { direction: "in" },
+    { installment: { number: 2, total: 4 } },
+    { installment: null },
+    { status: "pending" },
+  ];
+  for (const other of others) {
+    const incoming = item("n", { ...second, day: "2026-01-11", ...other });
+    const result = matchTransactions([stored("1", "x", { ...pending, ...second })], [incoming]);
+    assert.deepEqual(ids(result), [null], JSON.stringify(other));
+  }
+  const alreadyPosted = matchTransactions(
+    [stored("1", "x", second)],
+    [item("n", { ...second, day: "2026-01-11" })],
+  );
+  assert.deepEqual(ids(alreadyPosted), [null]);
+});
+
+test("cada pendente vira um lançamento só, o de data mais próxima", () => {
+  const result = matchTransactions(
+    [
+      stored("1", "x", { ...pending, day: "2026-01-10" }),
+      stored("2", "y", { ...pending, day: "2026-01-12" }),
+    ],
+    [item("a", { day: "2026-01-13" }), item("b", { day: "2026-01-11" }), item("c", { day: "2026-01-13" })],
+  );
+  assert.deepEqual(ids(result), ["2", "1", null]);
 });

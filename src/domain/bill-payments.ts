@@ -1,4 +1,5 @@
 import type { Transaction } from "./bank.ts";
+import { daysBetween } from "./calendar.ts";
 
 /** O pagamento da fatura demora a aparecer no cartão. */
 const LONGEST_GAP_DAYS = 3;
@@ -39,7 +40,11 @@ function pair(paid: Movement[], received: Movement[]): Map<string, string> {
   const receivedByValue = Map.groupBy(received, value);
   const candidates = paid
     .flatMap((from) =>
-      (receivedByValue.get(value(from)) ?? []).map((to) => ({ from, to, gap: daysBetween(from, to) })),
+      (receivedByValue.get(value(from)) ?? []).map((to) => ({
+        from,
+        to,
+        gap: daysBetween(from.day, to.day),
+      })),
     )
     .filter(({ gap }) => gap <= LONGEST_GAP_DAYS)
     .sort((a, b) => a.gap - b.gap);
@@ -53,9 +58,6 @@ function pair(paid: Movement[], received: Movement[]): Map<string, string> {
   }
   return pairs;
 }
-
-const daysBetween = (a: Movement, b: Movement) =>
-  Math.abs(Date.parse(a.day) - Date.parse(b.day)) / 86_400_000;
 
 function looksLikePayment(description: string): boolean {
   const plain = description.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();

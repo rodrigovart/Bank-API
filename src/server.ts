@@ -1,11 +1,20 @@
+import { databaseCategories } from "./adapters/database/categories.ts";
 import { migrate, openDatabase } from "./adapters/database/database.ts";
 import { databaseReader } from "./adapters/database/reader.ts";
+import { databaseRecurringBills } from "./adapters/database/recurring-bills.ts";
+import { databaseTransactionChoices } from "./adapters/database/transaction-choices.ts";
 import { buildApp } from "./app.ts";
 import { loadConfig, loadDatabaseUrl } from "./config.ts";
 
 const config = loadConfig(process.env);
 const pool = openDatabase(loadDatabaseUrl(process.env));
-const app = buildApp({ ...config, reader: databaseReader(pool) });
+const app = buildApp({
+  ...config,
+  reader: databaseReader(pool),
+  categories: databaseCategories(pool),
+  transactions: databaseTransactionChoices(pool),
+  recurringBills: databaseRecurringBills(pool),
+});
 // Depois das requisições em andamento, que ainda usam o banco.
 app.addHook("onClose", () => pool.end());
 
