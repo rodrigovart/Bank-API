@@ -44,5 +44,45 @@ jobs:
           TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/bank_api_test
         run: npm run check
 
+      # A imagem é o que vai para o ar: precisa ligar, atender e fechar direito, e não só construir.
+      - name: Construir a imagem
+        run: docker build --tag bank-api .
+
+      - name: Ligar a imagem
+        run: |
+          docker run --detach --name api --network host --env PORT=8080 \
+            --env SERVICE_KEY=chave-falsa-de-teste-com-32-caracteres \
+            --env DATABASE_URL=postgresql://postgres@127.0.0.1:5432/bank_api_test bank-api
+          curl --silent --show-error --fail --retry 20 --retry-delay 1 --retry-connrefused --max-time 40 \
+            http://127.0.0.1:8080/health
+          [ "$(docker exec api id -u)" = 1000 ]
+          docker exec api sh -c '[ ! -e .env ] && [ ! -e test ] && [ ! -e node_modules/typescript ]'
+          docker stop api
+          [ "$(docker inspect --format '{{.State.ExitCode}}' api)" = 0 ]
+
+      # Backup que nunca foi restaurado não é backup.
+      - name: Guardar e restaurar com a imagem
+        run: |
+          server=postgresql://postgres@127.0.0.1:5432
+          psql --quiet "$server/bank_api_test" \
+            --command "INSERT INTO banks VALUES ('banco-x', 'connected', NULL, NULL)" \
+            --command "CREATE DATABASE restaurado"
+          folder=$(mktemp -d)
+          chmod 777 "$folder"
+          openssl genpkey -quiet -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out "$folder/chave.pem"
+          chmod 644 "$folder/chave.pem"
+          key=$(openssl pkey -in "$folder/chave.pem" -pubout -outform DER | base64 --wrap 0)
+          docker run --rm --network host --volume "$folder:/backups" --env BACKUP_DIR=/backups \
+            --env BACKUP_PUBLIC_KEY="$key" --env DATABASE_URL="$server/bank_api_test" \
+            bank-api node src/commands/backup.ts
+          file=$(docker run --rm --volume "$folder:/backups" bank-api sh -c 'ls /backups/*.bkp')
+          docker run --rm --network host --volume "$folder:/backups" --env DATABASE_URL="$server/restaurado" \
+            bank-api node src/commands/restore.ts "$file" /backups/chave.pem
+          [ "$(psql --tuples-only --no-align "$server/restaurado" --command "SELECT bank FROM banks")" = banco-x ]
+
+      - name: Log da imagem
+        if: failure()
+        run: docker logs api || true
+
       - name: Conferir os scripts
         run: git ls-files -z '*.sh' | xargs -0 shellcheck --severity=warning
