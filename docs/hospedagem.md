@@ -8,7 +8,7 @@ As três usam a mesma imagem. Cada uma tem a própria conta de serviço e recebe
 
 | Peça | Comando | Quem chama | Recebe |
 |---|---|---|---|
-| Bank-API | O padrão, `node src/server.ts` | Só a conta do Bank-BFF | `DATABASE_URL`, `SERVICE_KEY`, `LOG_BODIES=true` |
+| Bank-API | O padrão, `node src/server.ts` | Só a conta do Bank-BFF | `DATABASE_URL`, `SERVICE_KEY` e, se o dono quiser, `LOG_BODIES=true` |
 | Sincronizar, uma vez por dia | `node src/commands/sync.ts` | O agendador | `DATABASE_URL`, `PLUGGY_*` |
 | Backup, uma vez por dia, depois da sincronização | `node src/commands/backup.ts` | O agendador | `DATABASE_URL`, `BACKUP_PUBLIC_KEY`, `BACKUP_DIR` |
 
@@ -43,13 +43,12 @@ O `construir.yaml` é o mesmo do guia do Bank-BFF. Ele é lido da pasta atual do
 gcloud run deploy bank-api --region=$L --image=$IMAGEM_API \
   --service-account=bank-api@$P.iam.gserviceaccount.com \
   --set-secrets=DATABASE_URL=api-database-url:1,SERVICE_KEY=service-key:1 \
-  --set-env-vars=LOG_BODIES=true \
   --no-allow-unauthenticated --max-instances=1 --memory=512Mi --cpu=1
 gcloud run services add-iam-policy-binding bank-api --region=$L \
   --member=$(conta bank-bff) --role=roles/run.invoker
 ```
 
-`LOG_BODIES=true` põe saldo e lançamento no log. O que isso expõe, e como desligar, está em [Logs, painel e alerta de erro](https://github.com/rodrigovart/Bank-BFF/blob/develop/docs/hospedagem.md#logs-painel-e-alerta-de-erro).
+O log não mostra o corpo das chamadas. Como ligar, e o que isso expõe, está em [Logs, painel e alerta de erro](https://github.com/rodrigovart/Bank-BFF/blob/develop/docs/hospedagem.md#logs-painel-e-alerta-de-erro).
 
 ### 3. Pasta dos backups
 
