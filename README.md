@@ -84,6 +84,6 @@ Cada PR passa pelo CI, por uma revisão automática e por um QA, que sobe a Bank
 - [x] Categorias, contas fixas e lançamentos à mão
 - [x] Backup criptografado e preparação da hospedagem
 - [x] Publicação e tarefa diária
-- [ ] Restauração de um backup vindo da hospedagem, conferida com dados
+- [x] Restauração de um backup vindo da hospedagem, conferida com dados
 - [x] Leitura dos bancos pela Pluggy
 - [x] Sincronização, guardando o que foi lido
