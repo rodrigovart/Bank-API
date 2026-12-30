@@ -36,13 +36,22 @@ const recurringBills: RecurringBills = {
   dismissSuggestion: nothing,
 };
 
+const choices = { categories, transactions, recurringBills };
+
 export const testApp = (reader: BankReader = fakeReader, docs = false) =>
-  buildApp({
-    logLevel: "silent",
+  buildApp({ logLevel: "silent", logBodies: false, serviceKey: SERVICE_KEY, docs, reader, ...choices });
+
+/** O servidor com o log ligado, e as linhas que ele escreveu. */
+export function loggedApp(logBodies: boolean, reader: BankReader = fakeReader) {
+  const lines: string[] = [];
+  const app = buildApp({
+    logLevel: "info",
+    logBodies,
+    logStream: { write: (line) => lines.push(line) },
     serviceKey: SERVICE_KEY,
-    docs,
+    docs: false,
     reader,
-    categories,
-    transactions,
-    recurringBills,
+    ...choices,
   });
+  return { app, lines };
+}
