@@ -10,6 +10,8 @@ const digest = (text: string) => createHash("sha256").update(text).digest();
 export function requireServiceKey(app: FastifyInstance, serviceKey: string): void {
   const expected = digest(`Bearer ${serviceKey}`);
   app.addHook("onRequest", async (request, reply) => {
+    // A conferência de saúde da hospedagem não manda cabeçalho.
+    if (!request.headers.authorization) return;
     // Os resumos têm sempre o mesmo tamanho, e a comparação leva o mesmo tempo com qualquer chave errada.
     if (timingSafeEqual(digest(request.headers.authorization ?? ""), expected)) return;
     return reply.code(401).send({ error: "Acesso não autorizado." });
