@@ -9,6 +9,7 @@ import { fakeReader, SERVICE_KEY, testApp } from "./support/app.ts";
 import { testDatabase } from "./support/database.ts";
 
 const ID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+const ACCOUNT_ID = "bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 const headers = { authorization: `Bearer ${SERVICE_KEY}` };
 const category = { id: ID, name: "Bichos", symbol: "pets", monthlyLimitCents: 5000 };
 const entry = {
@@ -49,6 +50,12 @@ const WRITES: Call[] = [
 
 async function realApp(context: TestContext) {
   const pool = await testDatabase(context);
+  await pool.query("INSERT INTO banks (bank, state) VALUES ('banco-x', 'connected')");
+  await pool.query(
+    `INSERT INTO accounts (id, source_id, bank, kind, name, currency, balance_cents)
+     VALUES ($1, 'c', 'banco-x', 'checking', 'Conta', 'BRL', 0)`,
+    [ACCOUNT_ID],
+  );
   return buildApp({
     logLevel: "silent",
     serviceKey: SERVICE_KEY,
@@ -111,6 +118,20 @@ test("as gravações passam pela rota e aparecem na leitura, com a letra do iden
   assert.equal(bills[0].payment.currency, "BRL");
   for (const call of WRITES.slice(9)) await send(call);
   assert.deepEqual(await get("/v1/recurring-bills/suggestion"), { suggestion: null });
+});
+
+test("repetir é o mesmo pedido, com o identificador em maiúsculas ou não", async (context) => {
+  const app = await realApp(context);
+  const requests: [string, object][] = [
+    ["/v1/transactions", { ...entry, categoryId: "GIFTS" }],
+    ["/v1/recurring-bills", { ...bill, categoryId: "RENT" }],
+  ];
+  for (const [url, fields] of requests)
+    for (const accountId of [ACCOUNT_ID.toUpperCase(), ACCOUNT_ID.toUpperCase(), ACCOUNT_ID]) {
+      const payload = { ...fields, accountId };
+      const response = await app.inject({ method: "POST", url, payload, headers });
+      assert.equal(response.statusCode, 204, `${url}: ${response.body}`);
+    }
 });
 
 test("a recusa diz o motivo com o status certo", async (context) => {

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { RecurringBill, RecurringBills } from "../domain/choices.ts";
-import { accountId, body, categoryId, cents, flag, month, name, uuid } from "./inputs.ts";
+import { accountId, body, categoryId, cents, flag, month, name, uuid, withLowercaseIds } from "./inputs.ts";
 import {
   failures,
   protectedRoute,
@@ -44,7 +44,7 @@ export function recurringBillRoutes(app: FastifyInstance, bills: RecurringBills)
       },
     },
     async (request, reply) => {
-      await bills.add(withLowercaseCategory(request.body));
+      await bills.add(withLowercaseIds(request.body));
       return reply.code(204).send();
     },
   );
@@ -61,7 +61,7 @@ export function recurringBillRoutes(app: FastifyInstance, bills: RecurringBills)
       },
     },
     async (request, reply) => {
-      await bills.update(withLowercaseCategory({ ...request.body, id: request.params.id }));
+      await bills.update(withLowercaseIds({ ...request.body, id: request.params.id }));
       return reply.code(204).send();
     },
   );
@@ -127,8 +127,3 @@ export function recurringBillRoutes(app: FastifyInstance, bills: RecurringBills)
     },
   );
 }
-
-const withLowercaseCategory = (bill: RecurringBill): RecurringBill => ({
-  ...bill,
-  categoryId: bill.categoryId.toLowerCase(),
-});
