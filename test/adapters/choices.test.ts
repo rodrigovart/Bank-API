@@ -380,6 +380,19 @@ test("mudar a conta muda o que o app lançou, e apagar a conta deixa o gasto", a
   await transactions.delete(payment.id);
 });
 
+test("não lança em uma conta que saiu do banco", async (context) => {
+  const { writer, bills, bill, all } = await setup(context);
+  const rent = bill();
+  await bills.add(rent);
+  const renamed = { id: "n", kind: "checking" as const, name: "Outra", currency: "BRL", balanceCents: 0 };
+  await writer.saveReading(connection, [{ account: renamed, transactions: [], bills: [] }]);
+  await assert.rejects(bills.setPaid(rent.id, true), refused("conflict"));
+  assert.deepEqual(await all(), []);
+  await bills.update({ ...rent, accountId: null });
+  await bills.setPaid(rent.id, true);
+  assert.equal((await all()).length, 1);
+});
+
 test("apagar o lançamento reabre a conta", async (context) => {
   const { bills, bill, paymentOf, transactions } = await setup(context);
   const rent = bill();

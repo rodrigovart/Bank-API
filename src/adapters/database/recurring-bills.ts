@@ -157,14 +157,22 @@ const columnsOf = (bill: RecurringBill) => [
 ];
 
 async function insertPlaceholder(db: Queryable, billId: string, today: Day): Promise<void> {
-  await db.query(
+  // Em uma conta que saiu, o lançamento do banco viria por outra e não tomaria o lugar deste: contaria duas vezes.
+  const { rowCount } = await db.query(
     `INSERT INTO transactions (id, account_id, day, description, amount_cents, currency, direction, status, category_id,
        recurring_bill_id, is_bill_placeholder)
      SELECT gen_random_uuid(), account_id, $2, recurring_bills.name, amount_cents, coalesce(currency, 'BRL'), 'out',
        'posted', category_id, recurring_bills.id, true
-     FROM recurring_bills LEFT JOIN accounts ON accounts.id = account_id WHERE recurring_bills.id = $1`,
+     FROM recurring_bills LEFT JOIN accounts ON accounts.id = account_id
+     WHERE recurring_bills.id = $1 AND accounts.removed_at IS NULL`,
     [billId, today],
   );
+  if (rowCount === 0) {
+    throw new ChoiceError(
+      "conflict",
+      "A conta de onde ela sai não está mais no app. Escolha outra antes de marcar como paga.",
+    );
+  }
 }
 
 async function dismiss(db: Queryable, place: string): Promise<void> {
