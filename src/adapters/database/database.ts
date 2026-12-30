@@ -59,16 +59,17 @@ export async function inTransaction<T>(
 
 /** Aplica, em ordem, os arquivos que ainda não rodaram. Dois processos ao mesmo tempo esperam um pelo outro. */
 export async function migrate(pool: pg.Pool): Promise<void> {
-  const files = (await readdir(MIGRATIONS)).filter((file) => file.endsWith(".sql")).sort();
-  await inTransaction(pool, (client) => applyMigrations(client, files));
+  await inTransaction(pool, (client) => applyMigrations(client));
 }
 
-export async function applyMigrations(client: pg.PoolClient, files: string[]): Promise<void> {
+/** Precisa rodar dentro de uma transação. Sem `files`, aplica todos. */
+export async function applyMigrations(client: pg.PoolClient, files?: string[]): Promise<void> {
+  const wanted = files ?? (await readdir(MIGRATIONS)).filter((file) => file.endsWith(".sql")).sort();
   await client.query("SELECT pg_advisory_xact_lock($1)", [LOCKS.migration]);
   await client.query("CREATE TABLE IF NOT EXISTS migrations (file text PRIMARY KEY)");
   const { rows } = await client.query<{ file: string }>("SELECT file FROM migrations");
   const applied = new Set(rows.map(({ file }) => file));
-  for (const file of files.filter((name) => !applied.has(name))) {
+  for (const file of wanted.filter((name) => !applied.has(name))) {
     await client.query(await readFile(new URL(file, MIGRATIONS), "utf8"));
     await client.query("INSERT INTO migrations VALUES ($1)", [file]);
   }

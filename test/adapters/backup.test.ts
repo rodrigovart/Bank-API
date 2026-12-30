@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import fs, { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
@@ -35,6 +36,18 @@ const contents = (pool: pg.Pool) =>
   Promise.all(
     TABLES.map(async (table) => (await pool.query(`SELECT t::text FROM ${table} t ORDER BY 1`)).rows),
   );
+
+/** Troca o que se lê de um arquivo, só durante o teste. */
+function replaceFile(context: TestContext, ending: string, content: string) {
+  const original = fs.readFile;
+  fs.readFile = (async (path: string, options: "utf8") =>
+    String(path).endsWith(ending) ? Buffer.from(content) : original(path, options)) as typeof fs.readFile;
+  syncBuiltinESMExports();
+  context.after(() => {
+    fs.readFile = original;
+    syncBuiltinESMExports();
+  });
+}
 
 async function folder(context: TestContext) {
   const path = await mkdtemp(join(tmpdir(), "bank-backup-"));
@@ -140,6 +153,28 @@ test("falha no meio não deixa nada gravado nem mostra o conteúdo", async (cont
       restoreSnapshot(pool, content),
       (error: Error) => !error.message.includes("segredo"),
     );
+  const { rows } = await pool.query("SELECT 1 FROM pg_tables WHERE schemaname = current_schema()");
+  assert.deepEqual(rows, []);
+});
+
+test("backup que não confere não fica na pasta com nome de backup bom", async (context) => {
+  const pool = await testDatabase(context);
+  const path = await folder(context);
+  replaceFile(context, ".bkp", "cortado");
+  await assert.rejects(saveBackup(pool, path, publicKey, new Date()), /não confere/);
+  assert.deepEqual(await readdir(path), []);
+});
+
+test("mudança posterior que falha desfaz a restauração inteira", async (context) => {
+  const pool = await testDatabase(context, true);
+  const tables = {
+    banks: '[{"bank":"x","state":"connected"}]',
+    accounts: "[]",
+    bills: "[]",
+    transactions: "[]",
+  };
+  replaceFile(context, "003-proposito.sql", "SELECT 1/0");
+  await assert.rejects(restoreSnapshot(pool, JSON.stringify({ migrations: ["001-bancos.sql"], tables })));
   const { rows } = await pool.query("SELECT 1 FROM pg_tables WHERE schemaname = current_schema()");
   assert.deepEqual(rows, []);
 });

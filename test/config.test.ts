@@ -123,3 +123,11 @@ test("o backup exige a pasta e uma chave pública forte", () => {
   for (const BACKUP_PUBLIC_KEY of ["", "texto", publicKey(2048)])
     assert.throws(() => loadBackupConfig({ ...env, BACKUP_PUBLIC_KEY }), /BACKUP_PUBLIC_KEY/);
 });
+
+test("o endereço do banco não troca de máquina por um parâmetro", () => {
+  for (const host of ["localhost", "db.test"])
+    assert.throws(
+      () => loadDatabaseUrl({ DATABASE_URL: `postgresql://${host}/x?sslmode=verify-full&host=outro.test` }),
+      /host/,
+    );
+});

@@ -1,5 +1,5 @@
 import type { KeyObject } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type pg from "pg";
 import { open, seal } from "./envelope.ts";
@@ -14,11 +14,19 @@ export async function saveBackup(
 ): Promise<string> {
   const file = seal(await takeSnapshot(pool), publicKey);
   const path = join(folder, `bank-api-${now.toISOString().replaceAll(":", "-")}.bkp`);
-  // `wx` nunca escreve por cima de outro backup.
-  await writeFile(path, file, { flag: "wx", mode: 0o600 });
-  // A pasta pode ser um armazenamento pela rede: só vale o que dá para ler de volta.
-  if (!(await readFile(path)).equals(file)) throw new Error("O backup gravado não confere com o original.");
-  return path;
+  try {
+    // `wx` nunca escreve por cima de outro backup.
+    await writeFile(path, file, { flag: "wx", mode: 0o600 });
+    // A pasta pode ser um armazenamento pela rede: só vale o que dá para ler de volta.
+    if (!(await readFile(path)).equals(file)) throw new Error("O backup gravado não confere com o original.");
+    return path;
+  } catch (error) {
+    // O incompleto não pode ficar com nome de backup bom. No EEXIST, o arquivo é outro, e fica.
+    // Se a retenção do armazenamento impedir de apagar, a restauração ainda o recusa. O erro que importa é o primeiro.
+    if (!(error instanceof Error && "code" in error && error.code === "EEXIST"))
+      await rm(path, { force: true }).catch(() => {});
+    throw error;
+  }
 }
 
 export async function restoreBackup(

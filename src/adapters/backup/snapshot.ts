@@ -1,5 +1,5 @@
 import type pg from "pg";
-import { applyMigrations, inTransaction, migrate } from "../database/database.ts";
+import { applyMigrations, inTransaction } from "../database/database.ts";
 
 /** Na ordem em que podem ser gravadas: cada uma só aponta para as de cima. */
 const TABLES = ["banks", "accounts", "bills", "transactions"] as const;
@@ -38,12 +38,12 @@ export async function takeSnapshot(pool: pg.Pool): Promise<string> {
 /** Devolve quantas linhas gravou em cada tabela. */
 export async function restoreSnapshot(pool: pg.Pool, content: string): Promise<Record<string, number>> {
   const { migrations, tables } = readSnapshot(content);
-  const counts = await inTransaction(pool, async (client) => {
+  return inTransaction(pool, async (client) => {
     const { rows } = await client.query(
       "SELECT 1 FROM pg_class WHERE relnamespace = current_schema()::regnamespace LIMIT 1",
     );
     if (rows.length > 0) throw new Error("O banco de dados não está vazio. Restaure em um novo.");
-    // As tabelas nascem como eram no dia do backup, e as mudanças posteriores passam pelos dados.
+    // As tabelas nascem como eram no dia do backup, e as mudanças posteriores passam pelos dados, no fim.
     await applyMigrations(client, migrations);
     const counts: Record<string, number> = {};
     for (const table of TABLES) {
@@ -59,10 +59,9 @@ export async function restoreSnapshot(pool: pg.Pool, content: string): Promise<R
         throw new Error(`Não foi possível restaurar a tabela ${table} (${code}).`);
       }
     }
+    await applyMigrations(client);
     return counts;
   });
-  await migrate(pool);
-  return counts;
 }
 
 function readSnapshot(content: string): Snapshot {
