@@ -8,7 +8,7 @@ API do [Bank](https://github.com/rodrigovart/Bank), um app de controle de finan�
 Bank (iPhone) → Bank-BFF → Bank-API → banco de dados e Pluggy
 ```
 
-Hoje ela lê os bancos pela Pluggy, guarda no PostgreSQL e entrega ao Bank-BFF por rotas protegidas. Falta publicar.
+Hoje ela lê os bancos pela Pluggy, guarda no PostgreSQL e entrega ao Bank-BFF por rotas protegidas. Roda no Google Cloud, fechada para a internet, com sincronização e backup diários.
 
 A arquitetura é a hexagonal (portas e adaptadores). As camadas, o caminho dos dados e o porquê das escolhas estão em [docs/arquitetura.md](docs/arquitetura.md).
 
@@ -68,5 +68,6 @@ Cada PR passa pelo CI, por uma revisão automática e por um QA, que sobe a Bank
 - [x] Contas, cartões, faturas e lançamentos
 - [x] Backup criptografado e preparação da hospedagem
 - [x] Publicação e tarefa diária
+- [ ] Restauração de um backup vindo da hospedagem, conferida com dados
 - [x] Leitura dos bancos pela Pluggy
 - [x] Sincronização, guardando o que foi lido

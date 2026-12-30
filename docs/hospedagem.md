@@ -35,7 +35,7 @@ gcloud builds submit https://github.com/rodrigovart/Bank-API --git-source-revisi
   --config=construir.yaml --substitutions=_IMAGEM=$IMAGEM_API
 ```
 
-O `construir.yaml` é o mesmo do guia do Bank-BFF.
+O `construir.yaml` é o mesmo do guia do Bank-BFF. Ele é lido da pasta atual do seu computador, e não do repositório: rode o comando na pasta onde o salvou.
 
 ### 2. API
 
