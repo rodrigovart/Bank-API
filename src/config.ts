@@ -1,3 +1,5 @@
+import { createPublicKey, type KeyObject } from "node:crypto";
+
 const LOG_LEVELS = ["fatal", "error", "warn", "info", "debug", "trace", "silent"] as const;
 
 /** Os nomes pelos quais só a própria máquina se alcança. */
@@ -48,7 +50,33 @@ export function loadDatabaseUrl(env: NodeJS.ProcessEnv): string {
   const url = env.DATABASE_URL ?? "";
   if (!/^postgres(ql)?:\/\//.test(url))
     throw new Error("DATABASE_URL precisa ser um endereço postgresql://.");
+  const { hostname, searchParams } = URL.parse(url) ?? {};
+  // O driver daria preferência a ele, e a conferência abaixo olharia para a máquina errada.
+  if (searchParams?.has("host")) throw new Error("DATABASE_URL não pode ter o parâmetro host.");
+  // Nome sem ponto só existe na rede local. No endereço repetido, o driver usa o último valor.
+  const isLocal =
+    hostname !== undefined && (/^[^.:]*$/.test(hostname) || ["127.0.0.1", "[::1]"].includes(hostname));
+  if (!isLocal && searchParams?.getAll("sslmode").at(-1) !== "verify-full")
+    throw new Error("DATABASE_URL em outra máquina precisa terminar com ?sslmode=verify-full.");
   return url;
+}
+
+export type BackupConfig = { folder: string; publicKey: KeyObject };
+
+/** A chave é a pública: quem ler o ambiente não consegue abrir os backups. */
+export function loadBackupConfig(env: NodeJS.ProcessEnv): BackupConfig {
+  const folder = env.BACKUP_DIR ?? "";
+  if (!folder) throw new Error("BACKUP_DIR precisa ser a pasta onde os backups ficam.");
+  let publicKey: KeyObject | null = null;
+  try {
+    const key = Buffer.from(env.BACKUP_PUBLIC_KEY ?? "", "base64");
+    publicKey = createPublicKey({ key, format: "der", type: "spki" });
+  } catch {
+    // O erro original pode citar o que estava escrito.
+  }
+  if (publicKey?.asymmetricKeyType !== "rsa" || (publicKey.asymmetricKeyDetails?.modulusLength ?? 0) < 3072)
+    throw new Error("BACKUP_PUBLIC_KEY precisa ser uma chave pública RSA de 3072 bits ou mais, em base64.");
+  return { folder, publicKey };
 }
 
 export type PluggyConfig = {
