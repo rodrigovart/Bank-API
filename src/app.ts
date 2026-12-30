@@ -8,14 +8,17 @@ import { bankRoutes } from "./routes/banks.ts";
 import { categoryRoutes } from "./routes/categories.ts";
 import { docsRoutes } from "./routes/docs.ts";
 import { healthRoutes } from "./routes/health.ts";
+import { logBodies } from "./routes/log-bodies.ts";
 import { recurringBillRoutes } from "./routes/recurring-bills.ts";
 import { transactionRoutes } from "./routes/transactions.ts";
 
-type Dependencies = Pick<Config, "logLevel" | "serviceKey" | "docs"> & {
+type Dependencies = Pick<Config, "logLevel" | "logBodies" | "serviceKey" | "docs"> & {
   reader: BankReader;
   categories: Categories;
   transactions: TransactionChoices;
   recurringBills: RecurringBills;
+  /** Para onde o log vai. Sem ele, para a saída do processo. */
+  logStream?: { write(line: string): void };
 };
 
 const REFUSALS = { not_found: 404, conflict: 409, invalid: 422 } as const;
@@ -23,14 +26,16 @@ const REFUSALS = { not_found: 404, conflict: 409, invalid: 422 } as const;
 /** Monta o servidor sem abrir porta, para os testes usarem o mesmo que vai para produção. */
 export function buildApp({
   logLevel,
+  logBodies: hasBodies,
   serviceKey,
   docs,
   reader,
   categories,
   transactions,
   recurringBills,
+  logStream,
 }: Dependencies): FastifyInstance {
-  const app = Fastify({ logger: { level: logLevel } });
+  const app = Fastify({ logger: { level: logLevel, ...(logStream && { stream: logStream }) } });
 
   app.setErrorHandler<FastifyError>((error, request, reply) => {
     if (error instanceof ChoiceError)
@@ -48,6 +53,7 @@ export function buildApp({
   app.register(healthRoutes);
   // Tudo que entrar neste bloco exige a chave. Rota nova de dados nasce aqui dentro.
   app.register(async (protectedApp) => {
+    if (hasBodies) logBodies(protectedApp);
     requireServiceKey(protectedApp, serviceKey);
     bankRoutes(protectedApp, reader);
     categoryRoutes(protectedApp, categories);

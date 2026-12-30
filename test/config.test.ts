@@ -10,6 +10,7 @@ test("sem ambiente, atende só a própria máquina", () => {
     host: "127.0.0.1",
     port: 3001,
     logLevel: "info",
+    logBodies: false,
     serviceKey: SERVICE_KEY,
     docs: false,
   });
@@ -21,6 +22,7 @@ test("usa os valores do ambiente", () => {
     host: "0.0.0.0",
     port: 8080,
     logLevel: "warn",
+    logBodies: false,
     serviceKey: SERVICE_KEY,
     docs: false,
   });
@@ -130,4 +132,10 @@ test("o endereço do banco não troca de máquina por um parâmetro", () => {
       () => loadDatabaseUrl({ DATABASE_URL: `postgresql://${host}/x?sslmode=verify-full&host=outro.test` }),
       /host/,
     );
+});
+
+test("o corpo das chamadas só vai para o log quando pedem", () => {
+  for (const LOG_BODIES of ["", "false", "1", "TRUE"])
+    assert.equal(loadConfig({ SERVICE_KEY, LOG_BODIES }).logBodies, false);
+  assert.equal(loadConfig({ SERVICE_KEY, LOG_BODIES: "true" }).logBodies, true);
 });

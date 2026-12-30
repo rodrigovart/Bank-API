@@ -8,7 +8,7 @@ As três usam a mesma imagem. Cada uma tem a própria conta de serviço e recebe
 
 | Peça | Comando | Quem chama | Recebe |
 |---|---|---|---|
-| Bank-API | O padrão, `node src/server.ts` | Só a conta do Bank-BFF | `DATABASE_URL`, `SERVICE_KEY` |
+| Bank-API | O padrão, `node src/server.ts` | Só a conta do Bank-BFF | `DATABASE_URL`, `SERVICE_KEY` e, se o dono quiser, `LOG_BODIES=true` |
 | Sincronizar, uma vez por dia | `node src/commands/sync.ts` | O agendador | `DATABASE_URL`, `PLUGGY_*` |
 | Backup, uma vez por dia, depois da sincronização | `node src/commands/backup.ts` | O agendador | `DATABASE_URL`, `BACKUP_PUBLIC_KEY`, `BACKUP_DIR` |
 
@@ -29,7 +29,7 @@ ler service-key bank-api
 for nome in bank-api bank-sincronizar bank-backup; do ler api-database-url $nome; done
 for nome in pluggy-client-id pluggy-client-secret pluggy-item-ids; do ler $nome bank-sincronizar; done
 
-VERSAO=0.3.0
+VERSAO=0.4.0
 IMAGEM_API=$L-docker.pkg.dev/$P/bank/bank-api:$VERSAO
 gcloud builds submit https://github.com/rodrigovart/Bank-API --git-source-revision=v$VERSAO \
   --config=construir.yaml --substitutions=_IMAGEM=$IMAGEM_API
@@ -47,6 +47,8 @@ gcloud run deploy bank-api --region=$L --image=$IMAGEM_API \
 gcloud run services add-iam-policy-binding bank-api --region=$L \
   --member=$(conta bank-bff) --role=roles/run.invoker
 ```
+
+O log não mostra o corpo das chamadas. Como ligar, e o que isso expõe, está em [Logs, painel e alerta de erro](https://github.com/rodrigovart/Bank-BFF/blob/develop/docs/hospedagem.md#logs-painel-e-alerta-de-erro).
 
 ### 3. Pasta dos backups
 

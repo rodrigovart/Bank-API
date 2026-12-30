@@ -1,6 +1,6 @@
 {
   "name": "bank-api",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "API do Bank: guarda os dados e fala com a Pluggy.",
   "private": true,
   "type": "module",

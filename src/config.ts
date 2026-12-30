@@ -9,6 +9,8 @@ export type Config = {
   host: string;
   port: number;
   logLevel: (typeof LOG_LEVELS)[number];
+  /** Registra no log o que as rotas de dados recebem e respondem, com saldo e lançamento. */
+  logBodies: boolean;
   /** Chave que o Bank-BFF apresenta em toda chamada. */
   serviceKey: string;
   /** Liga a página `/docs`, que abre sem chave. */
@@ -37,13 +39,14 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     throw new Error("SERVICE_KEY precisa ter pelo menos 32 caracteres. Gere uma com: openssl rand -hex 32");
   }
 
+  const logBodies = env.LOG_BODIES === "true";
   const docs = env.DOCS === "true";
   // Aberta para a rede, a página daria o mapa da API a qualquer um.
   if (docs && !LOCAL_HOSTS.includes(host)) {
     throw new Error("DOCS só pode ser ligado quando HOST é a própria máquina.");
   }
 
-  return { host, port, logLevel, serviceKey, docs };
+  return { host, port, logLevel, logBodies, serviceKey, docs };
 }
 
 export function loadDatabaseUrl(env: NodeJS.ProcessEnv): string {
