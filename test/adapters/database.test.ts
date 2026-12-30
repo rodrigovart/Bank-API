@@ -4,6 +4,7 @@ import { migrate } from "../../src/adapters/database/database.ts";
 import { databaseReader } from "../../src/adapters/database/reader.ts";
 import { databaseWriter } from "../../src/adapters/database/writer.ts";
 import type { Bill, Connection, CreditCard, Transaction } from "../../src/domain/bank.ts";
+import type { StoredTransaction } from "../../src/domain/choices.ts";
 import type { AccountReading } from "../../src/domain/read-bank.ts";
 import { testDatabase } from "../support/database.ts";
 
@@ -70,8 +71,14 @@ test("devolve o que foi gravado, com os nossos identificadores", async (context)
   const [savedBill] = (await reader.bills(account.id)) ?? [];
   assert.deepEqual(savedBill, { ...bill("f"), id: savedBill?.id });
   const [saved] = await all();
-  const expected = { id: saved?.id, accountId: account.id, billId: savedBill?.id };
-  assert.deepEqual(saved, purchase("t", expected as Partial<Transaction>));
+  assert.ok(saved && savedBill);
+  assert.deepEqual(saved, {
+    ...purchase("t", { id: saved.id, accountId: account.id, billId: savedBill.id }),
+    categoryId: "other",
+    countsInTotals: true,
+    recurringBillId: null,
+    isManual: false,
+  });
   assert.doesNotMatch(JSON.stringify([bank, savedBill, saved]), /"(k|t|f)"/);
 });
 
@@ -127,7 +134,7 @@ test("as páginas trazem tudo uma vez, do mais novo ao mais antigo", async (cont
   const transactions = days.map((day, index) => purchase(`t${index}`, { day }));
   await writer.saveReading(connection, reading("k", transactions));
   const filter = { from: "2026-01-01", to: "2026-01-31", accountId: null };
-  const seen: Transaction[] = [];
+  const seen: StoredTransaction[] = [];
   let page = await reader.transactions(filter, null, 2);
   seen.push(...page.transactions);
   while (page.next) {
@@ -167,7 +174,9 @@ test("duas sincronizações ao mesmo tempo: só uma roda, e a trava é solta mes
 
 test("migrar ao mesmo tempo, ou de novo, não repete arquivo", async (context) => {
   const { pool } = await setup(context);
-  await pool.query("DROP TABLE transactions, bills, accounts, banks, migrations");
+  await pool.query(
+    "DROP TABLE place_rules, dismissed_places, transactions, recurring_bills, categories, bills, accounts, banks, migrations",
+  );
   await Promise.all([migrate(pool), migrate(pool)]);
   await migrate(pool);
   const { rows } = await pool.query<{ file: string }>("SELECT file FROM migrations ORDER BY file");

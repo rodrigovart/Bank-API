@@ -13,7 +13,16 @@ import { databaseReader } from "../../src/adapters/database/reader.ts";
 import { testDatabase } from "../support/database.ts";
 
 const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 3072 });
-const TABLES = ["banks", "accounts", "bills", "transactions"];
+const TABLES = [
+  "banks",
+  "accounts",
+  "bills",
+  "categories",
+  "recurring_bills",
+  "transactions",
+  "place_rules",
+  "dismissed_places",
+];
 
 /** Cada coluna que pode faltar aparece preenchida e vazia. */
 async function fill(pool: pg.Pool) {
@@ -24,6 +33,15 @@ async function fill(pool: pg.Pool) {
       ('00000000-0000-4000-8000-000000000002', 'b', 'banco-x', 'credit_card', 'Cartão', 'BRL', NULL, 5000, now());
     INSERT INTO bills VALUES
       ('00000000-0000-4000-8000-000000000003', 'f', '00000000-0000-4000-8000-000000000002', '2026-02-05', NULL, 1000, NULL, 'BRL');
+    DELETE FROM categories WHERE id = 'gifts';
+    UPDATE categories SET name = 'Mercado e feira', monthly_limit_cents = 90000 WHERE id = 'groceries';
+    INSERT INTO recurring_bills VALUES
+      ('00000000-0000-4000-8000-000000000004', 'Aluguel', 'aluguel', 180000, false, 31, 'rent', NULL);
+    INSERT INTO place_rules VALUES ('padaria', 'groceries');
+    INSERT INTO dismissed_places VALUES ('cinema');
+    INSERT INTO transactions (day, description, amount_cents, currency, direction, status, category_id, counts_choice,
+      recurring_bill_id, is_bill_placeholder) VALUES
+      ('2026-01-05', 'Aluguel', 180000, 'BRL', 'out', 'posted', 'rent', true, '00000000-0000-4000-8000-000000000004', true);
     INSERT INTO transactions (source_id, account_id, day, description, amount_cents, currency, direction, status,
       installment_number, installment_total, bill_id, bill_month, purpose) VALUES
       ('t', '00000000-0000-4000-8000-000000000002', '2026-01-10', E'Loja ''X''\\n"Y" \\\\', 1000, 'BRL', 'out', 'posted',
@@ -66,7 +84,11 @@ test("o que foi guardado volta igual em um banco vazio", async (context) => {
     banks: 1,
     accounts: 2,
     bills: 1,
-    transactions: 2,
+    categories: 14,
+    recurring_bills: 1,
+    transactions: 3,
+    place_rules: 1,
+    dismissed_places: 1,
   });
   assert.deepEqual(await contents(restored), await contents(pool));
   assert.equal((await databaseReader(restored).banks()).length, 1);
@@ -113,8 +135,8 @@ test("só restaura em banco vazio", async (context) => {
 
 test("tabela nova que ninguém incluiu no backup é erro, e não perda silenciosa", async (context) => {
   const pool = await testDatabase(context);
-  await pool.query("CREATE TABLE categories (id text)");
-  await assert.rejects(takeSnapshot(pool), /não conhece: categories/);
+  await pool.query("CREATE TABLE goals (id text)");
+  await assert.rejects(takeSnapshot(pool), /não conhece: goals/);
 });
 
 test("backup de uma versão antiga ganha as mudanças que vieram depois", async (context) => {
@@ -130,7 +152,16 @@ test("backup de uma versão antiga ganha as mudanças que vieram depois", async 
   const pool = await testDatabase(context, true);
   await restoreSnapshot(pool, JSON.stringify(old));
   assert.equal((await databaseReader(pool).banks())[0]?.bank, "banco-x");
-  assert.equal((await pool.query("SELECT 1 FROM migrations")).rowCount, 3);
+  assert.equal((await pool.query("SELECT 1 FROM migrations")).rowCount, 4);
+  assert.equal((await pool.query("SELECT 1 FROM categories")).rowCount, 15);
+});
+
+test("backup sem uma tabela que já existia no dia dele é recusado", async (context) => {
+  const pool = await testDatabase(context);
+  const snapshot = JSON.parse(await takeSnapshot(pool));
+  delete snapshot.tables.place_rules;
+  const empty = await testDatabase(context, true);
+  await assert.rejects(restoreSnapshot(empty, JSON.stringify(snapshot)), /fora do formato/);
 });
 
 test("falha no meio não deixa nada gravado nem mostra o conteúdo", async (context) => {

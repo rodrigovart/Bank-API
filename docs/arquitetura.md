@@ -126,6 +126,18 @@ Limite conhecido: conta que o banco reconectado traz com outro nome entra como c
 
 Pagar a fatura e transferir entre contas próprias saem das somas, senão o mesmo dinheiro contaria duas vezes. A Pluggy marca a transferência pelo documento e o pagamento recebido no cartão. Na conta, a fatura às vezes aparece só como "boleto": ela é achada pelo recebimento de mesmo valor no cartão, em até 3 dias, e precisa parecer um pagamento. Na dúvida, conta como gasto. A conclusão é refeita a cada leitura, junto com ela. Por isso ela lê todos os lançamentos guardados: são poucos milhares, de uma pessoa só. Se um dia pesar, basta limitar o período.
 
+## O que a pessoa escolhe
+
+A API guarda também o que não vem dos bancos: categorias, contas fixas, "usar sempre neste lugar", lançamentos à mão e a categoria de cada lançamento. O app não guarda nada disso.
+
+- **A leitura dos bancos não toca nas escolhas.** Ela corrige valor, dia e descrição. A categoria só é definida quando o lançamento entra pela primeira vez: pela regra do lugar, depois pela conta fixa de mesmo nome e, sem nenhuma, "Despesas eventuais".
+- **Uma gravação por vez.** Toda gravação que olha as escolhas pega a mesma trava, inclusive a leitura dos bancos. Entre conferir e gravar nada muda. Há uma pessoa só, e a espera é curta.
+- **Repetir não duplica.** O `id` vem de quem cria. Se a resposta se perde, o mesmo pedido pode ir de novo.
+- **O lançamento do banco vale mais que o do app.** "Paguei" usa o gasto que já existe ou, sem ele, lança um. Quando o do banco chega, o do app some, senão o gasto contaria duas vezes.
+- **O nome igual marca a conta fixa sozinho.** Sem o nome, só um gasto comum de mesmo valor, moeda e conta serve de pagamento.
+
+As somas saem prontas em `/v1/totals`, para uma tela de 12 meses não ler milhares de lançamentos.
+
 ## Escolhas
 
 | Escolha | Por quê | O que custa |
@@ -135,7 +147,7 @@ Pagar a fatura e transferir entre contas próprias saem das somas, senão o mesm
 | Node roda o TypeScript direto | Sem etapa de compilação. O que é testado é o que vai para produção | Não dá para usar `enum` nem `namespace` |
 | `node:test` e Biome | Menos dependências para vigiar | Menos plugins que Jest e ESLint |
 | PostgreSQL, e não SQLite | Serve em qualquer hospedagem, inclusive nas que não guardam arquivo | Um serviço a mais para rodar |
-| SQL direto com `pg`, e não ORM | Quatro tabelas, e a comparação já é feita no domínio | Traduzir as linhas à mão |
+| SQL direto com `pg`, e não ORM | Oito tabelas, e a comparação já é feita no domínio | Traduzir as linhas à mão |
 | Chave única entre BFF e API | Há um cliente só. A sessão do usuário fica no BFF | Trocar a chave exige mudar os dois serviços |
 | Backup em Node, e não `pg_dump` | Mesma imagem, sem outro programa, e a restauração é testada no CI. São poucas tabelas | Tabela nova precisa entrar na lista. O backup falha se ela for esquecida |
 | Dinheiro em centavos inteiros | Número quebrado perde centavo em soma | Converter na borda, uma vez só |

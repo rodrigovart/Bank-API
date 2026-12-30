@@ -1,4 +1,5 @@
-import type { Account, Bill, Connection, Day, Transaction } from "./bank.ts";
+import type { Account, Bill, Connection, Day, Month } from "./bank.ts";
+import type { StoredTransaction } from "./choices.ts";
 import type { AccountReading } from "./read-bank.ts";
 
 /** `removedAt` marca a conta que deixou de vir do banco: o histórico continua, mas o saldo não entra em soma. */
@@ -13,7 +14,18 @@ export type StoredBank = Connection & {
 export type TransactionFilter = { from: Day; to: Day; accountId: string | null };
 /** Posição do último lançamento recebido. */
 export type TransactionCursor = { day: Day; id: string };
-export type TransactionPage = { transactions: Transaction[]; next: TransactionCursor | null };
+export type TransactionPage = { transactions: StoredTransaction[]; next: TransactionCursor | null };
+
+/** A soma de um mês, separada por tudo o que uma tela agrupa. Só o que entra nas somas. */
+export type MonthTotal = {
+  month: Month;
+  direction: "in" | "out";
+  currency: string;
+  categoryId: string;
+  /** `null` é dinheiro vivo. */
+  accountId: string | null;
+  amountCents: number;
+};
 
 /** O que as rotas leem. */
 export interface BankReader {
@@ -23,6 +35,8 @@ export interface BankReader {
     after: TransactionCursor | null,
     limit: number,
   ): Promise<TransactionPage>;
+  /** As somas de cada mês, com os dois incluídos. */
+  totals(from: Month, to: Month): Promise<MonthTotal[]>;
   /** `null` quando o cartão não existe. */
   bills(cardId: string): Promise<Bill[] | null>;
 }

@@ -8,18 +8,31 @@ test("a documentação descreve todas as rotas, e as de dados pedem a chave", as
   const app = testApp(fakeReader, true);
   const response = await app.inject("/docs/json");
   assert.equal(response.statusCode, 200);
-  const { paths } = response.json<{ paths: Record<string, { get: Operation }> }>();
+  const { paths } = response.json<{ paths: Record<string, Record<string, Operation>> }>();
   assert.deepEqual(Object.keys(paths).sort(), [
     "/health",
     "/v1/banks",
     "/v1/cards/{cardId}/bills",
+    "/v1/categories",
+    "/v1/categories/{id}",
+    "/v1/place-rules",
+    "/v1/recurring-bills",
+    "/v1/recurring-bills/suggestion",
+    "/v1/recurring-bills/suggestion/dismissal",
+    "/v1/recurring-bills/{id}",
+    "/v1/recurring-bills/{id}/payment",
+    "/v1/totals",
     "/v1/transactions",
+    "/v1/transactions/{id}",
+    "/v1/transactions/{id}/choices",
   ]);
-  for (const [path, { get }] of Object.entries(paths)) {
-    assert.ok(get.summary, path);
-    if (path === "/health") continue;
-    assert.deepEqual(get.security, [{ key: [] }], path);
-    assert.ok(get.responses[401], path);
+  for (const [path, operations] of Object.entries(paths)) {
+    for (const [method, operation] of Object.entries(operations)) {
+      assert.ok(operation.summary, `${method} ${path}`);
+      if (path === "/health") continue;
+      assert.deepEqual(operation.security, [{ key: [] }], `${method} ${path}`);
+      assert.ok(operation.responses[401], `${method} ${path}`);
+    }
   }
   assert.equal((await app.inject("/docs/")).statusCode, 200);
   assert.equal((await app.inject("/v1/banks")).statusCode, 401);

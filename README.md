@@ -51,7 +51,20 @@ Todas pedem `Authorization: Bearer <SERVICE_KEY>`, menos `/health` e a página `
 | `GET /health` | Se o processo está de pé |
 | `GET /v1/banks` | Bancos, situação, última atualização, contas e cartões |
 | `GET /v1/transactions?from=&to=` | Lançamentos do período, do mais novo ao mais antigo. `purpose` diz se é comum (`regular`), fatura paga (`card_bill`) ou transferência entre contas próprias (`own_transfer`); só o primeiro é gasto ou entrada. Aceita `accountId`, `limit` (até 500) e `after`, com o `next` da página anterior |
+| `GET /v1/totals?from=&to=` | Somas de cada mês, de `AAAA-MM` a `AAAA-MM`, por sentido, moeda, categoria e conta. Só o que entra nas somas |
 | `GET /v1/cards/:cardId/bills` | Faturas do cartão |
+| `GET /v1/transactions/:id` | Um lançamento e a categoria que o lugar dele já tem |
+| `POST /v1/transactions` | Lança à mão. Sem conta (`accountId` nulo) é dinheiro vivo |
+| `PUT /v1/transactions/:id/choices` | Categoria, se entra nas somas e "usar sempre neste lugar" |
+| `DELETE /v1/transactions/:id` | Apaga o que foi lançado à mão |
+| `GET`, `POST /v1/categories`; `PUT`, `DELETE /v1/categories/:id` | Categorias. Apagar pede `moveTo`, a que recebe os lançamentos |
+| `GET /v1/place-rules` | A categoria escolhida para cada lugar |
+| `GET /v1/recurring-bills?month=` | Contas fixas e o lançamento que pagou cada uma no mês |
+| `POST /v1/recurring-bills`; `PUT`, `DELETE /v1/recurring-bills/:id` | Cria, muda e apaga uma conta fixa |
+| `PUT /v1/recurring-bills/:id/payment` | Diz se ela está paga no mês atual |
+| `GET /v1/recurring-bills/suggestion` | Um gasto que se repete. `POST …/suggestion/dismissal` recusa |
+
+Quem cria escolhe o `id`, um UUID: repetir o pedido não cria outro. Toda gravação responde 204. As mensagens de 404, 409 e 422 são para quem usa o app. `bills` são as faturas dos cartões, e `recurring-bills`, as contas fixas.
 
 O Node roda o TypeScript direto, sem etapa de compilação. O `tsc` só confere os tipos.
 
@@ -66,6 +79,7 @@ Cada PR passa pelo CI, por uma revisão automática e por um QA, que sobe a Bank
 - [x] Banco de dados
 - [x] Autenticação do Bank-BFF
 - [x] Contas, cartões, faturas e lançamentos
+- [x] Categorias, contas fixas e lançamentos à mão
 - [x] Backup criptografado e preparação da hospedagem
 - [x] Publicação e tarefa diária
 - [ ] Restauração de um backup vindo da hospedagem, conferida com dados
