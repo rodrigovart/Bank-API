@@ -51,7 +51,7 @@ Todas pedem `Authorization: Bearer <SERVICE_KEY>`, menos `/health` e a página `
 | `GET /health` | Se o processo está de pé |
 | `GET /v1/banks` | Bancos, situação, última atualização, contas e cartões |
 | `GET /v1/transactions?from=&to=` | Lançamentos do período, do mais novo ao mais antigo. `purpose` diz se é comum (`regular`), fatura paga (`card_bill`) ou transferência entre contas próprias (`own_transfer`); só o primeiro é gasto ou entrada. Aceita `accountId`, `limit` (até 500) e `after`, com o `next` da página anterior |
-| `POST /v1/transactions/search` | Até 500 lançamentos de todo o histórico, por nome ou categoria. `hasMore` diz se há mais. Só lê: é `POST` para o texto não ir para os logs |
+| `POST /v1/transactions/search` | Até 500 lançamentos de todo o histórico, por nome ou categoria. `hasMore` diz se há mais. Só lê: é `POST` para o texto não ir no endereço, que sempre fica nos logs |
 | `GET /v1/months` | Os meses com lançamento |
 | `GET /v1/totals?from=&to=` | Somas de cada mês, de `AAAA-MM` a `AAAA-MM`, por sentido, moeda, categoria e conta. Só o que entra nas somas |
 | `GET /v1/cards/:cardId/bills` | Faturas do cartão |

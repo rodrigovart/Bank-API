@@ -58,6 +58,7 @@ async function realApp(context: TestContext) {
   );
   return buildApp({
     logLevel: "silent",
+    logBodies: false,
     serviceKey: SERVICE_KEY,
     docs: false,
     reader: databaseReader(pool),
