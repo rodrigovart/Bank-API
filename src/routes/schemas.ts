@@ -100,6 +100,14 @@ export const transactionsResponse = about(
   "Uma página, do mais novo ao mais antigo.",
 );
 
+export const searchResponse = about(
+  object({
+    transactions: list(transaction),
+    hasMore: about(flag, "Há mais do que `limit`. Não há outra página: um texto mais longo acha menos."),
+  }),
+  "Do mais novo ao mais antigo.",
+);
+
 export const monthsResponse = about(
   object({ months: list(text) }),
   "Em `AAAA-MM`, do mais novo ao mais antigo.",

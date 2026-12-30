@@ -7,6 +7,7 @@ import {
   failures,
   monthsResponse,
   protectedRoute,
+  searchResponse,
   totalsResponse,
   transactionsResponse,
 } from "./schemas.ts";
@@ -63,7 +64,7 @@ export function bankRoutes(app: FastifyInstance, reader: BankReader): void {
         return reply.code(400).send({ error: "Cursor inválido." });
       const { from, to, accountId = null, limit } = query;
       const { transactions, next } = await reader.transactions({ from, to, accountId }, after, limit);
-      return { transactions, next: next && cursorOf(next) };
+      return { transactions, next: next && `${next.day}_${next.id}` };
     },
   );
 
@@ -75,14 +76,14 @@ export function bankRoutes(app: FastifyInstance, reader: BankReader): void {
         // O que a pessoa procura diz muito sobre ela, e o endereço de uma chamada fica nos logs.
         summary: "Procura em todo o histórico. Só lê: é `POST` para o texto não ir no endereço",
         body: body({ text: searchText, limit: pageSize }),
-        response: { 200: transactionsResponse, 400: failures[400], 401: failures[401] },
+        response: { 200: searchResponse, 400: failures[400], 401: failures[401] },
       },
     },
     async (request) => {
       const { text, limit } = request.body;
       const everything = { from: "0001-01-01", to: "9999-12-31", accountId: null, text };
       const { transactions, next } = await reader.transactions(everything, null, limit);
-      return { transactions, next: next && cursorOf(next) };
+      return { transactions, hasMore: next !== null };
     },
   );
 
@@ -127,8 +128,6 @@ export function bankRoutes(app: FastifyInstance, reader: BankReader): void {
     },
   );
 }
-
-const cursorOf = ({ day, id }: TransactionCursor): string => `${day}_${id}`;
 
 function parseCursor(text: string): TransactionCursor | null {
   const parts = /^(\d{4}-\d{2}-\d{2})_([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/.exec(text);

@@ -166,7 +166,7 @@ test("a busca exige a chave, olha todo o histórico e recusa texto vazio", async
     ...fakeReader,
     transactions: async (...call) => {
       filters.push(call);
-      return { transactions: [], next: null };
+      return { transactions: [], next: filters.length > 1 ? { day: "2026-01-01", id: ID } : null };
     },
   });
   const search = (payload: object, extra: object = { headers }) =>
@@ -176,7 +176,8 @@ test("a busca exige a chave, olha todo o histórico e recusa texto vazio", async
     assert.equal((await search({ text, limit: 10 })).statusCode, 400);
   for (const limit of [0, 501]) assert.equal((await search({ text: "pão", limit })).statusCode, 400);
   assert.deepEqual(filters, []);
-  assert.deepEqual((await search({ text: "pão", limit: 10 })).json(), { transactions: [], next: null });
+  assert.deepEqual((await search({ text: "pão", limit: 10 })).json(), { transactions: [], hasMore: false });
   const everything = { from: "0001-01-01", to: "9999-12-31", accountId: null, text: "pão" };
   assert.deepEqual(filters, [[everything, null, 10]]);
+  assert.equal((await search({ text: "pão", limit: 10 })).json().hasMore, true);
 });
