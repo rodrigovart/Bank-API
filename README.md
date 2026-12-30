@@ -67,6 +67,6 @@ Cada PR passa pelo CI, por uma revisão automática e por um QA, que sobe a Bank
 - [x] Autenticação do Bank-BFF
 - [x] Contas, cartões, faturas e lançamentos
 - [x] Backup criptografado e preparação da hospedagem
-- [ ] Publicação e tarefa diária
+- [x] Publicação e tarefa diária
 - [x] Leitura dos bancos pela Pluggy
 - [x] Sincronização, guardando o que foi lido
