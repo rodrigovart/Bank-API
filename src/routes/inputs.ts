@@ -29,6 +29,15 @@ export const searchText = {
 } as const;
 export const flag = { type: "boolean" } as const;
 
+/** O PostgreSQL devolve o UUID em minúsculas, e o iPhone o manda em maiúsculas: sem isto, repetir o pedido parece outro. */
+export const withLowercaseIds = <T extends { categoryId: string; accountId: string | null }>(
+  fields: T,
+): T => ({
+  ...fields,
+  categoryId: fields.categoryId.toLowerCase(),
+  accountId: fields.accountId?.toLowerCase() ?? null,
+});
+
 /** Todo campo é obrigatório: um esquecido não pode virar um valor padrão sem ninguém ver. */
 export const body = <P extends Record<string, object>>(properties: P) => ({
   type: "object",

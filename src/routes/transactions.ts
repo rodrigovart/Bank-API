@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { NewTransaction, TransactionChoices, TransactionEdit } from "../domain/choices.ts";
-import { accountId, body, categoryId, cents, day, flag, name, uuid } from "./inputs.ts";
+import { accountId, body, categoryId, cents, day, flag, name, uuid, withLowercaseIds } from "./inputs.ts";
 import { failures, protectedRoute, transactionResponse, writeResponses } from "./schemas.ts";
 
 const params = body({ id: uuid });
@@ -42,8 +42,7 @@ export function transactionRoutes(app: FastifyInstance, transactions: Transactio
       },
     },
     async (request, reply) => {
-      const { categoryId } = request.body;
-      await transactions.add({ ...request.body, categoryId: categoryId.toLowerCase() });
+      await transactions.add(withLowercaseIds(request.body));
       return reply.code(204).send();
     },
   );
