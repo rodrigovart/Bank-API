@@ -40,7 +40,7 @@ Cada camada nasce com o primeiro código que precisa dela. Não peça camada, co
 - O que vem de fora é `unknown` até ser validado: corpo, query, ambiente e resposta de outro serviço.
 - Nenhum segredo, endereço de servidor ou dado real no repositório, nem em teste ou exemplo. Ele é público.
 - Corpo de chamada e de resposta só vai para log com `LOG_BODIES=true`, que vem desligado. Ligado, o log guarda saldo e lançamento: é uma escolha do dono dos dados, para o ambiente dele. Fora desse registro, saldo e lançamento não vão para log.
-- `SERVICE_KEY`, chave da Pluggy, `itemId`, `authorization` e CPF não vão para log em nenhum caso: rota que recebe ou devolve um deles fica fora do registro de corpos.
+- `SERVICE_KEY`, chave da Pluggy, `itemId`, `authorization`, qualquer outro token e CPF não vão para log em nenhum caso. São duas travas: só o bloco de rotas de dados tem o corpo registrado, e quem registra esconde CPF e campo de chave antes de gravar, porque o nome de um lançamento pode trazer um CPF. Corpo trocado com a Pluggy nunca é registrado.
 - Erro interno não revela detalhe a quem chamou.
 - Só esta API fala com a Pluggy. As chaves e os `itemId` vêm do ambiente e nunca aparecem em log, erro, teste ou resposta.
 - Publicada, a API não atende a internet: só o BFF a chama, e a chave de serviço continua valendo. As chaves da Pluggy ficam só na tarefa que sincroniza.
