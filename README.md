@@ -66,7 +66,7 @@ Todas pedem `Authorization: Bearer <SERVICE_KEY>`, menos `/health` e a página `
 | `PUT /v1/recurring-bills/:id/payment` | Diz se ela está paga no mês atual |
 | `GET /v1/recurring-bills/suggestion` | Um gasto que se repete. `POST …/suggestion/dismissal` recusa |
 
-Quem cria escolhe o `id`, um UUID: repetir o pedido não cria outro. Toda gravação responde 204. As mensagens de 404, 409 e 422 são para quem usa o app. `bills` são as faturas dos cartões, e `recurring-bills`, as contas fixas.
+Quem cria escolhe o `id`, um UUID: repetir o pedido não cria outro, e repetir com outros dados responde 409. Toda gravação responde 204. As mensagens de 404, 409 e 422 são para quem usa o app. `bills` são as faturas dos cartões, e `recurring-bills`, as contas fixas.
 
 O Node roda o TypeScript direto, sem etapa de compilação. O `tsc` só confere os tipos.
 

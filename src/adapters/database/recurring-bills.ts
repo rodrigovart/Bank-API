@@ -14,7 +14,7 @@ import { nameKey } from "../../domain/names.ts";
 import { suggestBill } from "../../domain/recurring-bills.ts";
 import { billLinker, expensesSince, linkBillPayments, payableBills, saveLinks } from "./bill-links.ts";
 import { changingChoices } from "./database.ts";
-import { openAccount, requireCategory } from "./references.ts";
+import { openAccount, requireCategory, wasAlreadyAdded } from "./references.ts";
 
 type Queryable = Pick<pg.PoolClient, "query">;
 
@@ -43,9 +43,16 @@ export function databaseRecurringBills(pool: pg.Pool, now = () => new Date()): R
     async add(bill) {
       const valid = validBill(bill);
       await changingChoices(pool, async (db) => {
-        const { rowCount } = await db.query("SELECT 1 FROM recurring_bills WHERE id = $1", [bill.id]);
-        // O mesmo pedido outra vez, porque a resposta do primeiro se perdeu.
-        if (rowCount !== 0) return;
+        const fields = {
+          name: valid.name,
+          amount_varies: valid.amountVaries,
+          day_of_month: valid.dayOfMonth,
+          category_id: valid.categoryId,
+          account_id: valid.accountId,
+          // O valor que varia muda sozinho quando a conta encontra o último pagamento.
+          ...(!valid.amountVaries && { amount_cents: valid.amountCents }),
+        };
+        if (await wasAlreadyAdded(db, "recurring_bills", bill.id, fields)) return;
         await requireValidReferences(db, valid);
         await insertBill(db, valid);
         await linkBillPayments(db, [monthOf(dayIn(now()))]);
